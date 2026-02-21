@@ -1,0 +1,1112 @@
+<!doctype html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Geo Notebook</title>
+  <style>
+    :root{
+      --bg:#0b1020;
+      --panel:#0f1630;
+      --stroke:rgba(255,255,255,.25);
+      --strokeHover:rgba(255,255,255,.75);
+      --fill:rgba(255,255,255,.10);
+      --fillHover:rgba(120,180,255,.35);
+      --fillActive:rgba(120,180,255,.55);
+      --text:rgba(255,255,255,.9);
+      --muted:rgba(255,255,255,.65);
+      --shadow: 0 18px 60px rgba(0,0,0,.55);
+      --radius: 16px;
+    }
+
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: radial-gradient(1200px 800px at 30% 20%, #15214a 0%, var(--bg) 55%, #070a14 100%);
+      color: var(--text);
+      font-family: -apple-system, system-ui, Segoe UI, Roboto, Helvetica, Arial;
+      overflow: hidden;
+    }
+
+    #app {
+      height: 100vh;
+      width: 100vw;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      backdrop-filter: blur(10px);
+      background: rgba(10,14,28,.55);
+    }
+
+    header .left {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    header h1 {
+      font-size: 16px;
+      margin: 0;
+      letter-spacing: .3px;
+      font-weight: 650;
+    }
+
+    header .hint {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    header .btns { display:flex; gap:10px; align-items:center; }
+
+    /* search UI */
+    .icon-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 10px;
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    #searchWrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #searchBox {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      border-radius: 12px;
+    }
+
+    #searchBox.show { display: inline-flex; }
+
+    #searchInput {
+      width: min(260px, 36vw);
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text);
+      font-size: 12px;
+    }
+
+    #searchInput::placeholder { color: rgba(255,255,255,.45); }
+
+    #searchClear {
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border-radius: 9px;
+      font-size: 14px;
+    }
+
+    /* highlight matches */
+    .country.match {
+      fill: rgba(255, 220, 120, .55);
+      stroke: rgba(255, 255, 255, .9);
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      padding: 8px 10px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    button:hover { background: rgba(255,255,255,.10); }
+
+    #mapWrap {
+      position: relative;
+      height: 100%;
+      width: 100%;
+    }
+
+    svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .country {
+      fill: var(--fill);
+      stroke: var(--stroke);
+      stroke-width: 0.8;
+      vector-effect: non-scaling-stroke;
+      cursor: pointer;
+      transition: fill 120ms ease, stroke 120ms ease;
+    }
+    .country:hover {
+      fill: var(--fillHover);
+      stroke: var(--strokeHover);
+    }
+
+    .country.active {
+      fill: var(--fillActive);
+      stroke: rgba(255,255,255,.85);
+    }
+
+    .graticule {
+      fill: none;
+      stroke: rgba(255,255,255,.10);
+      stroke-width: 0.6;
+      vector-effect: non-scaling-stroke;
+    }
+
+    .ocean {
+      fill: rgba(255,255,255,.03);
+    }
+
+    /* floating tooltip */
+    #tip {
+      position: absolute;
+      pointer-events: none;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: var(--text);
+      background: rgba(12,16,32,.82);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 10px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 120ms ease, transform 120ms ease;
+      max-width: 280px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #tip.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* modal */
+    #modalBackdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    #modalBackdrop.show { display: flex; }
+
+    #modal {
+      width: min(760px, 100%);
+      background: linear-gradient(180deg, rgba(18,26,56,.96), rgba(12,16,32,.96));
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    #modalHeader {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(255,255,255,.10);
+    }
+
+    #modalTitle {
+      display:flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    #modalTitle .name {
+      font-size: 14px;
+      font-weight: 650;
+      letter-spacing: .2px;
+    }
+
+    #modalTitle .code {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    #modalBody {
+      padding: 14px 16px 16px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    label {
+      font-size: 12px;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 320px;
+      resize: vertical;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      outline: none;
+    }
+
+    textarea:focus { border-color: rgba(120,180,255,.55); }
+
+    .notes-board-wrap {
+      position: relative;
+      min-height: 420px;
+    }
+
+    #notesBoard {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      grid-auto-rows: 64px;
+      gap: 10px;
+    }
+
+    .note-card {
+      border: 1px solid rgba(255,255,255,.14);
+      border-radius: 14px;
+      background: linear-gradient(160deg, rgba(255,255,255,.08), rgba(255,255,255,.04));
+      padding: 10px;
+      cursor: pointer;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: transform 140ms ease, border-color 140ms ease, background 140ms ease;
+    }
+
+    .note-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255,255,255,.38);
+      background: linear-gradient(160deg, rgba(120,180,255,.18), rgba(255,255,255,.06));
+    }
+
+    .note-card.s { grid-row: span 2; }
+    .note-card.m { grid-row: span 3; }
+    .note-card.l { grid-row: span 4; }
+
+    .note-card h3 {
+      margin: 0;
+      font-size: 13px;
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .note-card p {
+      margin: 0;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.45;
+      display: -webkit-box;
+      -webkit-line-clamp: 6;
+      line-clamp: 6;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    #addPostFab {
+      position: absolute;
+      top: -4px;
+      right: 0;
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      font-size: 22px;
+      padding: 0;
+      line-height: 1;
+      border-color: rgba(120,180,255,.45);
+      background: rgba(120,180,255,.2);
+      z-index: 3;
+    }
+
+    #postEditorBackdrop {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      background: rgba(7,10,20,.7);
+      backdrop-filter: blur(4px);
+      z-index: 4;
+    }
+
+    #postEditorBackdrop.show { display: flex; }
+
+    #postEditor {
+      width: min(520px, 96%);
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: linear-gradient(180deg, rgba(23,31,60,.98), rgba(11,15,30,.98));
+      box-shadow: 0 18px 40px rgba(0,0,0,.35);
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+    }
+
+    #postTitleInput {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(255,255,255,.06);
+      color: var(--text);
+      padding: 10px 12px;
+      font-size: 13px;
+      outline: none;
+      box-sizing: border-box;
+    }
+
+    #postTitleInput:focus { border-color: rgba(120,180,255,.55); }
+
+    #postContentInput {
+      min-height: 220px;
+      max-height: 45vh;
+    }
+
+    .editor-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .editor-right {
+      display: inline-flex;
+      gap: 8px;
+    }
+
+    .empty-hint {
+      border: 1px dashed rgba(255,255,255,.2);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 12px;
+      color: var(--muted);
+      background: rgba(255,255,255,.03);
+    }
+
+    #modalFooter {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      padding: 12px 16px;
+      border-top: 1px solid rgba(255,255,255,.10);
+    }
+
+    .primary {
+      border-color: rgba(120,180,255,.45);
+      background: rgba(120,180,255,.18);
+    }
+    .primary:hover { background: rgba(120,180,255,.25); }
+
+    .danger {
+      border-color: rgba(255,120,120,.35);
+      background: rgba(255,120,120,.12);
+    }
+    .danger:hover { background: rgba(255,120,120,.18); }
+
+    /* small toast */
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      background: rgba(12,16,32,.85);
+      border: 1px solid rgba(255,255,255,.10);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+      opacity: 0;
+      transition: opacity 160ms ease, transform 160ms ease;
+      pointer-events: none;
+    }
+
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(-2px); }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div class="left">
+        <h1>Geo Notebook</h1>
+        <div class="hint">Scroll to zoom | Drag to pan | Hover to auto-zoom | Click a country to open notes</div>
+      </div>
+      <div class="btns">
+        <div id="searchWrap">
+          <button id="searchBtn" class="icon-btn" title="Search countries (name or ID)" aria-label="Search">🔍</button>
+          <div id="searchBox" aria-label="Search box">
+            <input id="searchInput" type="text" placeholder="Search country name or id…" />
+            <button id="searchClear" class="icon-btn" title="Clear" aria-label="Clear">×</button>
+          </div>
+        </div>
+
+        <button id="resetBtn" title="Reset view">Reset View</button>
+        <button id="exportBtn" title="Export all notes">Export JSON</button>
+        <button id="importBtn" title="Import JSON (overwrite countries with same ID)">Import JSON</button>
+        <input id="importFile" type="file" accept="application/json" style="display:none" />
+      </div>
+    </header>
+
+    <div id="mapWrap">
+      <div id="tip"></div>
+      <svg id="svg" aria-label="World map"></svg>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div id="modalBackdrop" role="dialog" aria-modal="true">
+    <div id="modal">
+      <div id="modalHeader">
+        <div id="modalTitle">
+          <div class="name" id="countryName">(None selected)</div>
+          <div class="code" id="countryCode">—</div>
+        </div>
+        <button id="closeModal" title="Close">Close</button>
+      </div>
+      <div id="modalBody">
+        <div class="notes-board-wrap">
+          <button id="addPostFab" title="New post">+</button>
+          <div id="notesBoard"></div>
+          <div id="emptyHint" class="empty-hint" style="display:none">No notes yet. Click + in the top-right to create one.</div>
+
+          <div id="postEditorBackdrop">
+            <div id="postEditor">
+              <div>
+                <label for="postTitleInput">Title</label>
+                <input id="postTitleInput" type="text" placeholder="e.g. Diplomacy, Energy, Military..." />
+              </div>
+              <div>
+                <label for="postContentInput">Content</label>
+                <textarea id="postContentInput" placeholder="Write the content of this post..."></textarea>
+              </div>
+              <div class="editor-actions">
+                <button class="danger" id="deletePostBtn" title="Delete this post">Delete</button>
+                <div class="editor-right">
+                  <button id="cancelPostBtn" title="Cancel">Cancel</button>
+                  <button class="primary" id="savePostBtn" title="Save post">Save</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div id="modalFooter">
+        <button class="danger" id="clearBtn" title="Clear all posts for this country">Clear</button>
+        <button class="primary" id="saveBtn" title="Save locally">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast">Saved ✅</div>
+
+  <!-- D3 + TopoJSON from CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+
+  <script>
+    // ====== Storage ======
+    const STORAGE_KEY = "geoNotebook_v1";
+    function readAllNotes(){
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
+      catch { return {}; }
+    }
+    function writeAllNotes(obj){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+    }
+    function createSection(id, title, content, updatedAt){
+      return {
+        id: id || `sec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        title: String(title || "Untitled Post"),
+        content: String(content || ""),
+        updatedAt: updatedAt || new Date().toISOString()
+      };
+    }
+
+    function normalizeSections(rawSections){
+      if (!Array.isArray(rawSections)) return [];
+      return rawSections.map((s, idx) => createSection(
+        s?.id || `legacy_${idx}_${Date.now()}`,
+        s?.title || `Post ${idx + 1}`,
+        s?.content || "",
+        s?.updatedAt
+      ));
+    }
+
+    function normalizeCountryRecord(raw, fallbackName){
+      const baseName = raw?.name || fallbackName || "";
+      let sections = normalizeSections(raw?.sections);
+      if (!sections.length && typeof raw?.note === "string" && raw.note.trim()) {
+        sections = [createSection("legacy_note", "Default Note", raw.note, raw?.updatedAt)];
+      }
+      return {
+        name: baseName,
+        sections,
+        updatedAt: raw?.updatedAt || new Date().toISOString()
+      };
+    }
+
+    function readCountryRecord(iso3, fallbackName = ""){
+      const all = readAllNotes();
+      return normalizeCountryRecord(all[iso3], fallbackName);
+    }
+
+    function writeCountrySections(iso3, name, sections){
+      const all = readAllNotes();
+      all[iso3] = {
+        name,
+        sections: normalizeSections(sections),
+        updatedAt: new Date().toISOString()
+      };
+      writeAllNotes(all);
+    }
+
+    function clearCountryNotes(iso3){
+      const all = readAllNotes();
+      delete all[iso3];
+      writeAllNotes(all);
+    }
+
+    function normalizeAllNotes(rawAll){
+      const out = {};
+      for (const [iso3, raw] of Object.entries(rawAll || {})) {
+        out[iso3] = normalizeCountryRecord(raw, raw?.name || "");
+      }
+      return out;
+    }
+
+    // ====== UI refs ======
+    const svg = d3.select("#svg");
+    const wrap = document.getElementById("mapWrap");
+    const tip = document.getElementById("tip");
+
+    const modalBackdrop = document.getElementById("modalBackdrop");
+    const countryNameEl = document.getElementById("countryName");
+    const countryCodeEl = document.getElementById("countryCode");
+    const addPostFab = document.getElementById("addPostFab");
+    const notesBoardEl = document.getElementById("notesBoard");
+    const emptyHintEl = document.getElementById("emptyHint");
+    const postEditorBackdrop = document.getElementById("postEditorBackdrop");
+    const postTitleInput = document.getElementById("postTitleInput");
+    const postContentInput = document.getElementById("postContentInput");
+    const deletePostBtn = document.getElementById("deletePostBtn");
+    const cancelPostBtn = document.getElementById("cancelPostBtn");
+    const savePostBtn = document.getElementById("savePostBtn");
+
+    const saveBtn = document.getElementById("saveBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const closeModalBtn = document.getElementById("closeModal");
+
+    const resetBtn = document.getElementById("resetBtn");
+    const exportBtn = document.getElementById("exportBtn");
+    const importBtn = document.getElementById("importBtn");
+    const importFile = document.getElementById("importFile");
+
+    const searchBtn = document.getElementById("searchBtn");
+    const searchBox = document.getElementById("searchBox");
+    const searchInput = document.getElementById("searchInput");
+    const searchClear = document.getElementById("searchClear");
+
+    const toast = document.getElementById("toast");
+    function showToast(msg){
+      toast.textContent = msg;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 900);
+    }
+
+    // ====== Map setup ======
+    let width = 0, height = 0;
+    function resize(){
+      const r = wrap.getBoundingClientRect();
+      width = r.width;
+      height = r.height;
+      svg.attr("viewBox", `0 0 ${width} ${height}`);
+      render();
+    }
+    window.addEventListener("resize", resize);
+
+    const projection = d3.geoNaturalEarth1();
+    const path = d3.geoPath(projection);
+
+    const gRoot = svg.append("g");
+    const gGraticule = gRoot.append("g");
+    const gCountries = gRoot.append("g");
+
+    // background ocean
+    gRoot.insert("rect", ":first-child")
+      .attr("class", "ocean")
+      .attr("x", 0).attr("y", 0)
+      .attr("width", "100%").attr("height", "100%");
+
+    // graticule
+    const graticule = d3.geoGraticule10();
+
+    // zoom behavior
+    const zoom = d3.zoom()
+      .scaleExtent([1, 8])
+      .on("zoom", (event) => {
+        gRoot.attr("transform", event.transform);
+      });
+
+    svg.call(zoom);
+
+    // hover-to-zoom (gentle focus)
+    let hoverTimer = null;
+    let lastHoverIso3 = null;
+    const HOVER_PAN_DEADZONE_RATIO = 0.22; // ignore small center offsets
+    const HOVER_PAN_FREEZE_SCALE = 1.6;    // don't auto-pan when zoom is still small
+
+    // data holders
+    let worldFeatures = null; // GeoJSON features
+
+    async function loadWorld(){
+      // Use world-atlas 110m for speed; you can later switch to 50m for more detail.
+      const topo = await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json").then(r => r.json());
+      const geo = topojson.feature(topo, topo.objects.countries);
+
+      // world-atlas already includes English names as properties.name.
+      // Keep your existing storage/search key behavior: use the numeric id as a stable key.
+      geo.features.forEach(f => {
+        const name = (f.properties && f.properties.name) ? f.properties.name : "Unknown";
+        f.properties = {
+          name,
+          iso3: String(f.id)
+        };
+      });
+
+      worldFeatures = geo.features;
+      resize();
+    }
+
+    function render(){
+      if (!worldFeatures || !width || !height) return;
+
+      projection
+        .fitSize([width, height], { type: "FeatureCollection", features: worldFeatures });
+
+      // graticule path
+      const grat = gGraticule.selectAll("path").data([graticule]);
+      grat.join("path")
+        .attr("class", "graticule")
+        .attr("d", path);
+
+      // countries
+      const countries = gCountries.selectAll("path").data(worldFeatures, d => d.properties.iso3);
+
+      countries.join(
+        enter => enter.append("path")
+          .attr("class", "country")
+          .attr("data-iso3", d => d.properties.iso3)
+          .attr("d", path)
+          .on("mousemove", (event, d) => {
+            const { name, iso3 } = d.properties;
+            tip.textContent = `${name} (${iso3})`;
+            tip.style.left = (event.clientX + 12) + "px";
+            tip.style.top = (event.clientY + 12) + "px";
+            tip.classList.add("show");
+          })
+          .on("mouseleave", () => {
+            tip.classList.remove("show");
+            if (hoverTimer) clearTimeout(hoverTimer);
+            lastHoverIso3 = null;
+          })
+          .on("mouseenter", (event, d) => {
+            // gentle hover zoom after a short delay so it doesn't feel jittery
+            const iso3 = d.properties.iso3;
+            if (hoverTimer) clearTimeout(hoverTimer);
+            hoverTimer = setTimeout(() => {
+              if (lastHoverIso3 === iso3) return;
+              lastHoverIso3 = iso3;
+              focusOnFeature(d, 2.2, 450);
+            }, 180);
+          })
+          .on("click", (event, d) => {
+            event.stopPropagation();
+            openCountryModal(d);
+          }),
+        update => update
+          .attr("d", path),
+        exit => exit.remove()
+      );
+    }
+
+    // Focus/zoom helper
+    function focusOnFeature(feature, targetScale = 2.4, duration = 500){
+      const [[x0, y0], [x1, y1]] = path.bounds(feature);
+      const dx = x1 - x0;
+      const dy = y1 - y0;
+      const cx = (x0 + x1) / 2;
+      const cy = (y0 + y1) / 2;
+
+      // compute scale that fits the feature, then clamp to targetScale max
+      const fitScale = Math.min(8, 0.9 / Math.max(dx / width, dy / height));
+      const k = Math.max(1, Math.min(targetScale, fitScale));
+
+      const t = d3.zoomTransform(svg.node());
+      const viewCx = width / 2;
+      const viewCy = height / 2;
+      const deadzone = Math.min(width, height) * HOVER_PAN_DEADZONE_RATIO;
+
+      // where the feature center is on screen before this hover focus
+      const currentScreenX = t.applyX(cx);
+      const currentScreenY = t.applyY(cy);
+      const offsetDist = Math.hypot(currentScreenX - viewCx, currentScreenY - viewCy);
+
+      // transform for "zoom only" (keep current view center stable, avoid panning)
+      const txNoPan = viewCx - (k / t.k) * (viewCx - t.x);
+      const tyNoPan = viewCy - (k / t.k) * (viewCy - t.y);
+
+      // transform for "fully center this feature"
+      const txCenter = viewCx - k * cx;
+      const tyCenter = viewCy - k * cy;
+
+      let panFactor = 0;
+      if (k > HOVER_PAN_FREEZE_SCALE && offsetDist > deadzone){
+        // start moving only when far enough from center; ramp up smoothly
+        panFactor = Math.min(1, (offsetDist - deadzone) / deadzone);
+      }
+
+      const tx = txNoPan + (txCenter - txNoPan) * panFactor;
+      const ty = tyNoPan + (tyCenter - tyNoPan) * panFactor;
+
+      svg.transition()
+        .duration(duration)
+        .call(zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(k));
+    }
+
+    // Reset view
+    resetBtn.addEventListener("click", () => {
+      svg.transition().duration(500).call(zoom.transform, d3.zoomIdentity);
+    });
+
+    // ====== Modal (country note) ======
+    let activeIso3 = null;
+    let activeName = null;
+    let activeSections = [];
+    let editorSectionId = null;
+    let editorIsNew = false;
+
+    function setActiveCountryStyle(iso3){
+      gCountries.selectAll("g.country-wrap").classed("active", d => d.properties.iso3 === iso3);
+      gCountries.selectAll("path.country").classed("active", d => d.properties.iso3 === iso3);
+    }
+
+    function pickCardSize(sec, idx){
+      const len = (sec.title?.length || 0) + (sec.content?.length || 0);
+      if (len > 220 || idx % 7 === 0) return "l";
+      if (len > 90 || idx % 3 === 0) return "m";
+      return "s";
+    }
+
+    function sectionPreview(sec){
+      const text = (sec.content || "").replace(/\s+/g, " ").trim();
+      return text || "(Empty content)";
+    }
+
+    function renderNotesBoard(){
+      notesBoardEl.innerHTML = "";
+      emptyHintEl.style.display = activeSections.length ? "none" : "block";
+      activeSections.forEach((sec, idx) => {
+        const card = document.createElement("article");
+        card.className = `note-card ${pickCardSize(sec, idx)}`;
+        card.title = "Click to view/edit";
+
+        const title = document.createElement("h3");
+        title.textContent = sec.title || "Untitled Post";
+
+        const content = document.createElement("p");
+        content.textContent = sectionPreview(sec);
+
+        card.appendChild(title);
+        card.appendChild(content);
+        card.addEventListener("click", () => openPostEditor(sec.id, false));
+        notesBoardEl.appendChild(card);
+      });
+    }
+
+    function openPostEditor(sectionId = null, isNew = false){
+      editorSectionId = sectionId;
+      editorIsNew = isNew;
+
+      if (isNew) {
+        postTitleInput.value = "";
+        postContentInput.value = "";
+        deletePostBtn.style.visibility = "hidden";
+      } else {
+        const sec = activeSections.find(s => s.id === sectionId);
+        if (!sec) return;
+        postTitleInput.value = sec.title || "";
+        postContentInput.value = sec.content || "";
+        deletePostBtn.style.visibility = "visible";
+      }
+
+      postEditorBackdrop.classList.add("show");
+      setTimeout(() => postTitleInput.focus(), 40);
+    }
+
+    function closePostEditor(){
+      postEditorBackdrop.classList.remove("show");
+      editorSectionId = null;
+      editorIsNew = false;
+    }
+
+    function saveCurrentPost(){
+      const title = (postTitleInput.value || "").trim() || "Untitled Post";
+      const content = postContentInput.value || "";
+      const now = new Date().toISOString();
+
+      if (editorIsNew) {
+        const section = createSection("", title, content, now);
+        activeSections.push(section);
+      } else {
+        const sec = activeSections.find(s => s.id === editorSectionId);
+        if (!sec) return;
+        sec.title = title;
+        sec.content = content;
+        sec.updatedAt = now;
+      }
+
+      writeCountrySections(activeIso3, activeName, activeSections);
+      renderNotesBoard();
+      closePostEditor();
+      showToast("Post saved ✅");
+    }
+
+    function deleteCurrentPost(){
+      if (editorIsNew || !editorSectionId) return;
+      const sec = activeSections.find(s => s.id === editorSectionId);
+      if (!sec) return;
+      if (!confirm(`Delete post "${sec.title || "Untitled Post"}"?`)) return;
+      activeSections = activeSections.filter(s => s.id !== editorSectionId);
+      writeCountrySections(activeIso3, activeName, activeSections);
+      renderNotesBoard();
+      closePostEditor();
+      showToast("Post deleted");
+    }
+
+    function openCountryModal(d){
+      const { iso3, name } = d.properties;
+      activeIso3 = iso3;
+      activeName = name;
+
+      setActiveCountryStyle(iso3);
+      countryNameEl.textContent = name;
+      countryCodeEl.textContent = iso3;
+
+      const record = readCountryRecord(iso3, name);
+      activeSections = record.sections;
+      renderNotesBoard();
+      closePostEditor();
+
+      modalBackdrop.classList.add("show");
+    }
+
+    function closeModal(){
+      modalBackdrop.classList.remove("show");
+      closePostEditor();
+    }
+
+    addPostFab.addEventListener("click", () => openPostEditor(null, true));
+    savePostBtn.addEventListener("click", saveCurrentPost);
+    deletePostBtn.addEventListener("click", deleteCurrentPost);
+    cancelPostBtn.addEventListener("click", closePostEditor);
+    postEditorBackdrop.addEventListener("click", (e) => {
+      if (e.target === postEditorBackdrop) closePostEditor();
+    });
+    closeModalBtn.addEventListener("click", closeModal);
+    modalBackdrop.addEventListener("click", (e) => {
+      if (e.target === modalBackdrop) closeModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && modalBackdrop.classList.contains("show")) {
+        if (postEditorBackdrop.classList.contains("show")) closePostEditor();
+        else closeModal();
+      }
+      // Cmd/Ctrl+S saves when modal open
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && modalBackdrop.classList.contains("show")) {
+        e.preventDefault();
+        if (postEditorBackdrop.classList.contains("show")) saveCurrentPost();
+        else doSave();
+      }
+    });
+
+    function doSave(){
+      if (!activeIso3) return;
+      writeCountrySections(activeIso3, activeName, activeSections);
+      showToast("Saved ✅");
+    }
+
+    saveBtn.addEventListener("click", doSave);
+
+    clearBtn.addEventListener("click", () => {
+      if (!activeIso3) return;
+      if (!confirm("Are you sure you want to clear all posts for this country?")) return;
+      clearCountryNotes(activeIso3);
+      activeSections = [];
+      renderNotesBoard();
+      closePostEditor();
+      showToast("Cleared");
+    });
+
+    // ====== Export / Import ======
+    exportBtn.addEventListener("click", () => {
+      const all = normalizeAllNotes(readAllNotes());
+      const blob = new Blob([JSON.stringify(all, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "geo-notebook-notes.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    });
+
+    importBtn.addEventListener("click", () => importFile.click());
+    importFile.addEventListener("change", async () => {
+      const file = importFile.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const incoming = normalizeAllNotes(JSON.parse(text));
+        const all = readAllNotes();
+        // merge (incoming overwrites same iso3)
+        for (const [k, v] of Object.entries(incoming)) all[k] = v;
+        writeAllNotes(all);
+        showToast("Import successful ✅");
+        // if modal open, refresh form
+        if (activeIso3) {
+          const record = readCountryRecord(activeIso3, activeName);
+          activeSections = record.sections;
+          renderNotesBoard();
+          closePostEditor();
+        }
+      } catch (e) {
+        alert("Import failed: invalid JSON format");
+      } finally {
+        importFile.value = "";
+      }
+    });
+
+    // ====== Search (highlight + optional zoom) ======
+    function clearSearch(){
+      searchInput.value = "";
+      gCountries.selectAll("path.country").classed("match", false);
+    }
+
+    function applySearch(q){
+      const query = (q || "").trim();
+      if (!query){
+        gCountries.selectAll("path.country").classed("match", false);
+        return [];
+      }
+
+      const qLower = query.toLowerCase();
+      const isNumeric = /^\d+$/.test(query);
+
+      const matches = worldFeatures.filter(f => {
+        const id = String(f.properties.iso3);
+        const name = String(f.properties.name || "");
+        if (isNumeric) return id === query;
+        return name.toLowerCase().includes(qLower) || id === query;
+      });
+
+      const matchSet = new Set(matches.map(m => String(m.properties.iso3)));
+      gCountries.selectAll("path.country").classed("match", d => matchSet.has(String(d.properties.iso3)));
+
+      return matches;
+    }
+
+    function openSearch(){
+      searchBox.classList.add("show");
+      setTimeout(() => searchInput.focus(), 0);
+    }
+
+    function closeSearch(){
+      searchBox.classList.remove("show");
+      clearSearch();
+    }
+
+    searchBtn.addEventListener("click", () => {
+      if (searchBox.classList.contains("show")) closeSearch();
+      else openSearch();
+    });
+
+    searchClear.addEventListener("click", () => {
+      clearSearch();
+      searchInput.focus();
+    });
+
+    searchInput.addEventListener("input", () => {
+      applySearch(searchInput.value);
+    });
+
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closeSearch();
+      }
+      if (e.key === "Enter") {
+        const matches = applySearch(searchInput.value);
+        if (matches.length >= 1) {
+          // Prefer exact name match if available
+          const q = searchInput.value.trim().toLowerCase();
+          const exact = matches.find(m => String(m.properties.name || "").toLowerCase() === q) || matches[0];
+          focusOnFeature(exact, 3.0, 550);
+        }
+      }
+    });
+
+    // Close search when clicking outside the search UI
+    document.addEventListener("click", (e) => {
+      const target = e.target;
+      if (!searchBox.classList.contains("show")) return;
+      if (target === searchBtn || searchWrapContains(target)) return;
+      closeSearch();
+    });
+
+    function searchWrapContains(node){
+      const wrapEl = document.getElementById("searchWrap");
+      return wrapEl && wrapEl.contains(node);
+    }
+
+    // Click empty space closes tooltip
+    svg.on("click", () => {
+      tip.classList.remove("show");
+    });
+
+    // Start
+    loadWorld();
+  </script>
+</body>
+</html>
