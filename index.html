@@ -315,6 +315,9 @@
       border-radius: var(--radius);
       box-shadow: var(--shadow);
       overflow: hidden;
+      max-height: calc(100vh - 36px);
+      display: flex;
+      flex-direction: column;
     }
 
     #modalHeader {
@@ -323,6 +326,7 @@
       justify-content: space-between;
       padding: 14px 16px;
       border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
     }
 
     #modalTitle {
@@ -347,6 +351,9 @@
       display: grid;
       grid-template-columns: 1fr;
       gap: 10px;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
     }
 
     label {
@@ -374,7 +381,8 @@
 
     .notes-board-wrap {
       position: relative;
-      min-height: 520px;
+      min-height: 320px;
+      padding-top: 4px;
     }
 
     #notesBoard {
@@ -573,6 +581,7 @@
       justify-content: flex-end;
       padding: 12px 16px;
       border-top: 1px solid var(--border);
+      flex-shrink: 0;
     }
 
     .primary {
@@ -1568,27 +1577,48 @@
       URL.revokeObjectURL(url);
     });
     importBtn.addEventListener("click", () => importFile.click());
+    function askImportMode(){
+      const raw = prompt(
+        "Import mode: type 'merge' to add/merge notes, or 'overwrite' to replace existing notes.",
+        "merge"
+      );
+      if (raw === null) return null;
+      const mode = String(raw).trim().toLowerCase();
+      if (mode === "merge" || mode === "overwrite") return mode;
+      alert("Invalid mode. Please type exactly: merge or overwrite.");
+      return null;
+    }
     importFile.addEventListener("change", async () => {
       const file = importFile.files?.[0];
       if (!file) return;
       try {
+        const importMode = askImportMode();
+        if (!importMode) return;
         const text = await file.text();
         const parsed = JSON.parse(text);
         if (parsed && parsed.scenarios) {
-          const incoming = normalizeState(parsed);
-          const incomingIdMap = {};
-          for (const sc of Object.values(incoming.scenarios)) {
-            const oldId = sc.id;
-            const newId = uniqueScenarioId(sc.id);
-            sc.id = newId;
-            appState.scenarios[newId] = sc;
-            incomingIdMap[oldId] = newId;
+          if (importMode === "overwrite") {
+            appState = normalizeState(parsed);
+          } else {
+            const incoming = normalizeState(parsed);
+            const incomingIdMap = {};
+            for (const sc of Object.values(incoming.scenarios)) {
+              const oldId = sc.id;
+              const newId = uniqueScenarioId(sc.id);
+              sc.id = newId;
+              appState.scenarios[newId] = sc;
+              incomingIdMap[oldId] = newId;
+            }
+            appState.activeScenarioId = incomingIdMap[incoming.activeScenarioId] || Object.keys(appState.scenarios)[0];
           }
-          appState.activeScenarioId = incomingIdMap[incoming.activeScenarioId] || Object.keys(appState.scenarios)[0];
         } else if (parsed && typeof parsed === "object") {
           const sc = activeScenario();
           const incomingNotes = normalizeCountryNotes(parsed);
-          for (const [iso3, rec] of Object.entries(incomingNotes)) sc.countryNotes[iso3] = rec;
+          if (importMode === "overwrite") {
+            sc.countryNotes = incomingNotes;
+          } else {
+            for (const [iso3, rec] of Object.entries(incomingNotes)) sc.countryNotes[iso3] = rec;
+          }
         } else {
           throw new Error("Invalid import payload");
         }
@@ -1596,7 +1626,7 @@
         renderScenarioSelect();
         renderScenarioCountryHighlight();
         if (modalBackdrop.classList.contains("show")) closeModal();
-        showToast("Import successful ✅");
+        showToast(importMode === "overwrite" ? "Import overwrite successful ✅" : "Import merge successful ✅");
       } catch (e) {
         alert("Import failed: invalid JSON format");
       } finally {
