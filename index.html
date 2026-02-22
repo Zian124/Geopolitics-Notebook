@@ -1,28 +1,30 @@
 <!doctype html>
-<html lang="zh">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Geo Notebook</title>
   <style>
     :root{
-      --bg:#0b1020;
-      --panel:#0f1630;
-      --stroke:rgba(255,255,255,.25);
-      --strokeHover:rgba(255,255,255,.75);
-      --fill:rgba(255,255,255,.10);
-      --fillHover:rgba(120,180,255,.35);
-      --fillActive:rgba(120,180,255,.55);
-      --text:rgba(255,255,255,.9);
-      --muted:rgba(255,255,255,.65);
-      --shadow: 0 18px 60px rgba(0,0,0,.55);
+      --bg:#e9ece3;
+      --panel:#f7f9f3;
+      --panelSoft:#ecefe5;
+      --border:rgba(82,94,74,.18);
+      --stroke:rgba(72,90,69,.52);
+      --strokeHover:rgba(49,66,47,.95);
+      --fill:rgba(122,145,114,.2);
+      --fillHover:rgba(138,166,127,.46);
+      --fillActive:rgba(110,140,102,.56);
+      --text:#263127;
+      --muted:rgba(38,49,39,.66);
+      --shadow: 0 18px 50px rgba(65,85,59,.14);
       --radius: 16px;
     }
 
     html, body { height: 100%; }
     body {
       margin: 0;
-      background: radial-gradient(1200px 800px at 30% 20%, #15214a 0%, var(--bg) 55%, #070a14 100%);
+      background: radial-gradient(1400px 900px at 24% 12%, #f8faf4 0%, #eef1e8 42%, var(--bg) 100%);
       color: var(--text);
       font-family: -apple-system, system-ui, Segoe UI, Roboto, Helvetica, Arial;
       overflow: hidden;
@@ -40,9 +42,9 @@
       align-items: center;
       justify-content: space-between;
       padding: 14px 18px;
-      border-bottom: 1px solid rgba(255,255,255,.08);
+      border-bottom: 1px solid var(--border);
       backdrop-filter: blur(10px);
-      background: rgba(10,14,28,.55);
+      background: rgba(255,255,255,.82);
     }
 
     header .left {
@@ -64,6 +66,78 @@
     }
 
     header .btns { display:flex; gap:10px; align-items:center; }
+    .scenario-controls{
+      display:inline-flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap:6px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      background: var(--panelSoft);
+      border-radius: 12px;
+    }
+    .control-row{
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    #scenarioSelect, #groupSelect{
+      min-width: 180px;
+      max-width: 240px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 12px;
+      padding: 6px 8px;
+      outline: none;
+    }
+    #scenarioSelect option, #groupSelect option{
+      background: #fff;
+      color: var(--text);
+    }
+    #groupColorInput{
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    #groupColorInput::-webkit-color-swatch-wrapper{
+      padding: 0;
+    }
+    #groupColorInput::-webkit-color-swatch{
+      border: none;
+      border-radius: 999px;
+    }
+    #groupColorInput::-moz-color-swatch{
+      border: none;
+      border-radius: 999px;
+    }
+    #groupPresetColors{
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .preset-dot{
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      border: 1px solid rgba(0,0,0,.25);
+      padding: 0;
+      cursor: pointer;
+    }
+    .preset-dot.active{
+      outline: 2px solid rgba(38,49,39,.5);
+      outline-offset: 1px;
+    }
+    .toggle-btn.on{
+      border-color: rgba(130,124,84,.45);
+      background: rgba(216,204,145,.35);
+    }
 
     /* search UI */
     .icon-btn {
@@ -89,8 +163,8 @@
       align-items: center;
       gap: 8px;
       padding: 6px 8px;
-      border: 1px solid rgba(255,255,255,.14);
-      background: rgba(255,255,255,.06);
+      border: 1px solid var(--border);
+      background: #fff;
       border-radius: 12px;
     }
 
@@ -105,7 +179,7 @@
       font-size: 12px;
     }
 
-    #searchInput::placeholder { color: rgba(255,255,255,.45); }
+    #searchInput::placeholder { color: rgba(27,43,69,.45); }
 
     #searchClear {
       width: 26px;
@@ -123,15 +197,15 @@
 
     button {
       appearance: none;
-      border: 1px solid rgba(255,255,255,.14);
-      background: rgba(255,255,255,.06);
+      border: 1px solid var(--border);
+      background: #fff;
       color: var(--text);
       padding: 8px 10px;
       border-radius: 10px;
       cursor: pointer;
       font-size: 12px;
     }
-    button:hover { background: rgba(255,255,255,.10); }
+    button:hover { background: #e9eee2; }
 
     #mapWrap {
       position: relative;
@@ -148,30 +222,53 @@
     .country {
       fill: var(--fill);
       stroke: var(--stroke);
-      stroke-width: 0.8;
+      stroke-width: 1.05;
       vector-effect: non-scaling-stroke;
+      paint-order: stroke fill;
+      stroke-linejoin: round;
       cursor: pointer;
-      transition: fill 120ms ease, stroke 120ms ease;
+      transition: fill 120ms ease, stroke 120ms ease, stroke-width 120ms ease;
     }
     .country:hover {
       fill: var(--fillHover);
       stroke: var(--strokeHover);
+      stroke-width: 1.38;
     }
 
     .country.active {
       fill: var(--fillActive);
-      stroke: rgba(255,255,255,.85);
+      stroke: rgba(58,80,54,.88);
+      stroke-width: 1.25;
+    }
+    .country.in-scenario {
+      fill: var(--group-fill, rgba(120, 255, 190, .5));
+      stroke: var(--group-stroke, rgba(180, 255, 220, .8));
+      stroke-width: 1.25;
+    }
+    .country.in-scenario:hover {
+      fill: var(--group-fill-hover, var(--group-fill, rgba(120, 255, 190, .72)));
+      stroke: var(--group-stroke-hover, var(--group-stroke, rgba(180, 255, 220, 1)));
+      stroke-width: 1.6;
+    }
+    .country.in-scenario.active {
+      fill: var(--fillActive);
+      stroke: rgba(58,80,54,.9);
+    }
+    .country.in-scenario.active:hover {
+      fill: var(--fillHover);
+      stroke: var(--strokeHover);
+      stroke-width: 1.35;
     }
 
     .graticule {
       fill: none;
-      stroke: rgba(255,255,255,.10);
-      stroke-width: 0.6;
+      stroke: rgba(105,121,97,.14);
+      stroke-width: 0.5;
       vector-effect: non-scaling-stroke;
     }
 
     .ocean {
-      fill: rgba(255,255,255,.03);
+      fill: rgba(145,163,131,.15);
     }
 
     /* floating tooltip */
@@ -181,10 +278,10 @@
       padding: 8px 10px;
       font-size: 12px;
       color: var(--text);
-      background: rgba(12,16,32,.82);
-      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.96);
+      border: 1px solid var(--border);
       border-radius: 10px;
-      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+      box-shadow: 0 10px 30px rgba(65,85,59,.14);
       opacity: 0;
       transform: translateY(4px);
       transition: opacity 120ms ease, transform 120ms ease;
@@ -202,7 +299,7 @@
     #modalBackdrop {
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,.55);
+      background: rgba(88,102,78,.18);
       display: none;
       align-items: center;
       justify-content: center;
@@ -212,9 +309,9 @@
     #modalBackdrop.show { display: flex; }
 
     #modal {
-      width: min(760px, 100%);
-      background: linear-gradient(180deg, rgba(18,26,56,.96), rgba(12,16,32,.96));
-      border: 1px solid rgba(255,255,255,.12);
+      width: min(980px, 100%);
+      background: linear-gradient(180deg, #fffefb, #f5f7f1);
+      border: 1px solid var(--border);
       border-radius: var(--radius);
       box-shadow: var(--shadow);
       overflow: hidden;
@@ -225,7 +322,7 @@
       align-items: center;
       justify-content: space-between;
       padding: 14px 16px;
-      border-bottom: 1px solid rgba(255,255,255,.10);
+      border-bottom: 1px solid var(--border);
     }
 
     #modalTitle {
@@ -264,8 +361,8 @@
       min-height: 320px;
       resize: vertical;
       border-radius: 12px;
-      border: 1px solid rgba(255,255,255,.14);
-      background: rgba(255,255,255,.06);
+      border: 1px solid var(--border);
+      background: #fff;
       color: var(--text);
       padding: 12px;
       font-size: 13px;
@@ -273,11 +370,11 @@
       outline: none;
     }
 
-    textarea:focus { border-color: rgba(120,180,255,.55); }
+    textarea:focus { border-color: rgba(114,147,101,.58); }
 
     .notes-board-wrap {
       position: relative;
-      min-height: 420px;
+      min-height: 520px;
     }
 
     #notesBoard {
@@ -288,9 +385,9 @@
     }
 
     .note-card {
-      border: 1px solid rgba(255,255,255,.14);
+      border: 1px solid var(--border);
       border-radius: 14px;
-      background: linear-gradient(160deg, rgba(255,255,255,.08), rgba(255,255,255,.04));
+      background: linear-gradient(160deg, #fffefb, #f5f7f1);
       padding: 10px;
       cursor: pointer;
       overflow: hidden;
@@ -302,8 +399,8 @@
 
     .note-card:hover {
       transform: translateY(-2px);
-      border-color: rgba(255,255,255,.38);
-      background: linear-gradient(160deg, rgba(120,180,255,.18), rgba(255,255,255,.06));
+      border-color: rgba(104,126,93,.38);
+      background: linear-gradient(160deg, rgba(186,206,167,.32), #fffefb);
     }
 
     .note-card.s { grid-row: span 2; }
@@ -345,8 +442,8 @@
       font-size: 22px;
       padding: 0;
       line-height: 1;
-      border-color: rgba(120,180,255,.45);
-      background: rgba(120,180,255,.2);
+      border-color: rgba(124,153,112,.45);
+      background: rgba(180,205,165,.35);
       z-index: 3;
     }
 
@@ -357,7 +454,7 @@
       align-items: center;
       justify-content: center;
       padding: 14px;
-      background: rgba(7,10,20,.7);
+      background: rgba(96,114,87,.16);
       backdrop-filter: blur(4px);
       z-index: 4;
     }
@@ -365,11 +462,11 @@
     #postEditorBackdrop.show { display: flex; }
 
     #postEditor {
-      width: min(520px, 96%);
+      width: min(760px, 96%);
       border-radius: 14px;
-      border: 1px solid rgba(255,255,255,.14);
-      background: linear-gradient(180deg, rgba(23,31,60,.98), rgba(11,15,30,.98));
-      box-shadow: 0 18px 40px rgba(0,0,0,.35);
+      border: 1px solid var(--border);
+      background: linear-gradient(180deg, #fffefb, #f4f7ef);
+      box-shadow: 0 18px 40px rgba(65,85,59,.14);
       padding: 12px;
       display: grid;
       gap: 10px;
@@ -378,8 +475,8 @@
     #postTitleInput {
       width: 100%;
       border-radius: 10px;
-      border: 1px solid rgba(255,255,255,.16);
-      background: rgba(255,255,255,.06);
+      border: 1px solid var(--border);
+      background: #fff;
       color: var(--text);
       padding: 10px 12px;
       font-size: 13px;
@@ -387,11 +484,66 @@
       box-sizing: border-box;
     }
 
-    #postTitleInput:focus { border-color: rgba(120,180,255,.55); }
+    #postTitleInput:focus { border-color: rgba(114,147,101,.58); }
+
+    .editor-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      border: 1px solid var(--border);
+      background: #f5f8f0;
+      border-radius: 10px;
+      padding: 6px;
+    }
+
+    .editor-toolbar .tool-btn {
+      min-width: 32px;
+      height: 30px;
+      padding: 0 8px;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+
+    .editor-toolbar input[type="color"] {
+      width: 34px;
+      height: 30px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: transparent;
+      padding: 0;
+    }
 
     #postContentInput {
-      min-height: 220px;
-      max-height: 45vh;
+      min-height: 300px;
+      max-height: 58vh;
+      overflow: auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 12px;
+      font-size: 13px;
+      line-height: 1.5;
+      outline: none;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    #postContentInput:focus {
+      border-color: rgba(114,147,101,.58);
+    }
+    #postContentInput:empty:before {
+      content: attr(data-placeholder);
+      color: rgba(27,43,69,.45);
+      pointer-events: none;
+    }
+
+    #postContentInput img {
+      max-width: 100%;
+      border-radius: 10px;
+      display: block;
+      margin: 8px 0;
     }
 
     .editor-actions {
@@ -407,12 +559,12 @@
     }
 
     .empty-hint {
-      border: 1px dashed rgba(255,255,255,.2);
+      border: 1px dashed rgba(104,126,93,.36);
       border-radius: 12px;
       padding: 12px;
       font-size: 12px;
       color: var(--muted);
-      background: rgba(255,255,255,.03);
+      background: #f5f8f0;
     }
 
     #modalFooter {
@@ -420,20 +572,20 @@
       gap: 10px;
       justify-content: flex-end;
       padding: 12px 16px;
-      border-top: 1px solid rgba(255,255,255,.10);
+      border-top: 1px solid var(--border);
     }
 
     .primary {
-      border-color: rgba(120,180,255,.45);
-      background: rgba(120,180,255,.18);
+      border-color: rgba(108,141,98,.46);
+      background: rgba(165,193,151,.32);
     }
-    .primary:hover { background: rgba(120,180,255,.25); }
+    .primary:hover { background: rgba(165,193,151,.44); }
 
     .danger {
-      border-color: rgba(255,120,120,.35);
-      background: rgba(255,120,120,.12);
+      border-color: rgba(184,112,112,.36);
+      background: rgba(220,160,160,.24);
     }
-    .danger:hover { background: rgba(255,120,120,.18); }
+    .danger:hover { background: rgba(220,160,160,.34); }
 
     /* small toast */
     #toast {
@@ -441,13 +593,13 @@
       left: 50%;
       bottom: 18px;
       transform: translateX(-50%);
-      background: rgba(12,16,32,.85);
-      border: 1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.96);
+      border: 1px solid var(--border);
       color: var(--text);
       padding: 10px 12px;
       border-radius: 999px;
       font-size: 12px;
-      box-shadow: 0 10px 30px rgba(0,0,0,.35);
+      box-shadow: 0 10px 30px rgba(65,85,59,.14);
       opacity: 0;
       transition: opacity 160ms ease, transform 160ms ease;
       pointer-events: none;
@@ -461,9 +613,27 @@
     <header>
       <div class="left">
         <h1>Geo Notebook</h1>
-        <div class="hint">Scroll to zoom | Drag to pan | Hover to auto-zoom | Click a country to open notes</div>
       </div>
       <div class="btns">
+        <div class="scenario-controls">
+          <div class="control-row">
+            <select id="scenarioSelect" title="Scenario"></select>
+            <button id="newScenarioBtn" title="Create scenario">+ Scenario</button>
+            <button id="renameScenarioBtn" title="Rename current scenario">Rename</button>
+            <button id="deleteScenarioBtn" title="Delete current scenario">- Scenario</button>
+          </div>
+          <div class="control-row">
+            <select id="groupSelect" title="Color group"></select>
+            <button id="newGroupBtn" title="Create color group">+ Group</button>
+            <button id="renameGroupBtn" title="Rename current group">Rename Group</button>
+            <button id="deleteGroupBtn" title="Delete current group">- Group</button>
+            <div id="groupPresetColors" aria-label="Group color presets"></div>
+            <input id="groupColorInput" type="color" value="#b78989" title="Custom group color" />
+            <button id="pickModeBtn" class="toggle-btn" title="Toggle country-pick mode">Pick Countries</button>
+            <button id="pageNotesBtn" class="primary" title="Open page notes">Page Notes</button>
+          </div>
+        </div>
+
         <div id="searchWrap">
           <button id="searchBtn" class="icon-btn" title="Search countries (name or ID)" aria-label="Search">🔍</button>
           <div id="searchBox" aria-label="Search box">
@@ -509,7 +679,16 @@
               </div>
               <div>
                 <label for="postContentInput">Content</label>
-                <textarea id="postContentInput" placeholder="Write the content of this post..."></textarea>
+                <div class="editor-toolbar">
+                  <button type="button" class="tool-btn" data-cmd="bold" title="Bold"><b>B</b></button>
+                  <button type="button" class="tool-btn" data-cmd="italic" title="Italic"><i>I</i></button>
+                  <button type="button" class="tool-btn" data-cmd="underline" title="Underline"><u>U</u></button>
+                  <button type="button" class="tool-btn" data-cmd="insertUnorderedList" title="Bullet list">• List</button>
+                  <button type="button" class="tool-btn" data-cmd="insertOrderedList" title="Numbered list">1. List</button>
+                  <button type="button" class="tool-btn" data-cmd="removeFormat" title="Clear format">Clear</button>
+                  <input id="textColorInput" type="color" value="#e8f3ff" title="Text color" />
+                </div>
+                <div id="postContentInput" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write the content of this post..."></div>
               </div>
               <div class="editor-actions">
                 <button class="danger" id="deletePostBtn" title="Delete this post">Delete</button>
@@ -537,23 +716,20 @@
 
   <script>
     // ====== Storage ======
-    const STORAGE_KEY = "geoNotebook_v1";
-    function readAllNotes(){
-      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}"); }
-      catch { return {}; }
-    }
-    function writeAllNotes(obj){
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+    const STORAGE_KEY = "geoNotebook_v2";
+    const LEGACY_STORAGE_KEY = "geoNotebook_v1";
+
+    function uid(prefix){
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     }
     function createSection(id, title, content, updatedAt){
       return {
-        id: id || `sec_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+        id: id || uid("sec"),
         title: String(title || "Untitled Post"),
         content: String(content || ""),
         updatedAt: updatedAt || new Date().toISOString()
       };
     }
-
     function normalizeSections(rawSections){
       if (!Array.isArray(rawSections)) return [];
       return rawSections.map((s, idx) => createSection(
@@ -563,7 +739,6 @@
         s?.updatedAt
       ));
     }
-
     function normalizeCountryRecord(raw, fallbackName){
       const baseName = raw?.name || fallbackName || "";
       let sections = normalizeSections(raw?.sections);
@@ -576,40 +751,134 @@
         updatedAt: raw?.updatedAt || new Date().toISOString()
       };
     }
-
-    function readCountryRecord(iso3, fallbackName = ""){
-      const all = readAllNotes();
-      return normalizeCountryRecord(all[iso3], fallbackName);
-    }
-
-    function writeCountrySections(iso3, name, sections){
-      const all = readAllNotes();
-      all[iso3] = {
-        name,
-        sections: normalizeSections(sections),
-        updatedAt: new Date().toISOString()
-      };
-      writeAllNotes(all);
-    }
-
-    function clearCountryNotes(iso3){
-      const all = readAllNotes();
-      delete all[iso3];
-      writeAllNotes(all);
-    }
-
-    function normalizeAllNotes(rawAll){
+    function normalizeCountryNotes(rawAll){
       const out = {};
       for (const [iso3, raw] of Object.entries(rawAll || {})) {
-        out[iso3] = normalizeCountryRecord(raw, raw?.name || "");
+        out[String(iso3)] = normalizeCountryRecord(raw, raw?.name || "");
       }
       return out;
+    }
+    const GROUP_PALETTE = [
+      "#b78989", // muted red
+      "#89a2bf", // muted blue
+      "#c0b07d"  // muted yellow
+    ];
+    function createGroup(name = "Group 1", color = GROUP_PALETTE[0]){
+      return {
+        id: uid("grp"),
+        name: String(name || "Group"),
+        color: String(color || GROUP_PALETTE[0]),
+        countries: []
+      };
+    }
+    function createScenario(name = "New Scenario"){
+      const id = uid("scenario");
+      const group = createGroup("Group 1", GROUP_PALETTE[0]);
+      return {
+        id,
+        name: String(name || "New Scenario"),
+        groups: [group],
+        activeGroupId: group.id,
+        pageSections: [],
+        countryNotes: {},
+        updatedAt: new Date().toISOString()
+      };
+    }
+    function normalizeScenario(raw, fallbackName){
+      const scenario = createScenario(fallbackName || raw?.name || "Scenario");
+      scenario.id = String(raw?.id || scenario.id);
+      scenario.name = String(raw?.name || fallbackName || "Scenario");
+      const groups = Array.isArray(raw?.groups) ? raw.groups : [];
+      if (groups.length) {
+        scenario.groups = groups.map((g, idx) => {
+          const color = g?.color || GROUP_PALETTE[idx % GROUP_PALETTE.length];
+          const group = createGroup(g?.name || `Group ${idx + 1}`, color);
+          group.id = String(g?.id || group.id);
+          group.countries = Array.from(new Set((g?.countries || []).map(String)));
+          return group;
+        });
+      } else {
+        const legacyCountries = Array.isArray(raw?.selectedCountries)
+          ? Array.from(new Set(raw.selectedCountries.map(String)))
+          : [];
+        const legacyGroup = createGroup("Group 1", GROUP_PALETTE[0]);
+        legacyGroup.countries = legacyCountries;
+        scenario.groups = [legacyGroup];
+      }
+      const activeGroupFound = scenario.groups.find(g => g.id === raw?.activeGroupId);
+      scenario.activeGroupId = activeGroupFound ? activeGroupFound.id : scenario.groups[0].id;
+      scenario.pageSections = normalizeSections(raw?.pageSections);
+      scenario.countryNotes = normalizeCountryNotes(raw?.countryNotes);
+      scenario.updatedAt = raw?.updatedAt || new Date().toISOString();
+      return scenario;
+    }
+    function createBaseState(){
+      const scenario = createScenario("Default Scenario");
+      return {
+        activeScenarioId: scenario.id,
+        scenarios: { [scenario.id]: scenario }
+      };
+    }
+    function normalizeState(raw){
+      if (!raw || typeof raw !== "object" || !raw.scenarios || typeof raw.scenarios !== "object") {
+        const state = createBaseState();
+        if (raw && typeof raw === "object" && Object.keys(raw).length) {
+          const active = state.scenarios[state.activeScenarioId];
+          active.countryNotes = normalizeCountryNotes(raw);
+          active.updatedAt = new Date().toISOString();
+        }
+        return state;
+      }
+      const scenarios = {};
+      for (const [id, v] of Object.entries(raw.scenarios)) {
+        const n = normalizeScenario(v, v?.name || id);
+        scenarios[n.id] = n;
+      }
+      const ids = Object.keys(scenarios);
+      if (!ids.length) return createBaseState();
+      const activeScenarioId = scenarios[raw.activeScenarioId] ? raw.activeScenarioId : ids[0];
+      return { activeScenarioId, scenarios };
+    }
+    function readJSONFromStorage(key){
+      try { return JSON.parse(localStorage.getItem(key) || "null"); }
+      catch { return null; }
+    }
+    function loadState(){
+      const v2 = readJSONFromStorage(STORAGE_KEY);
+      if (v2) return normalizeState(v2);
+      const legacy = readJSONFromStorage(LEGACY_STORAGE_KEY) || {};
+      const migrated = normalizeState(legacy);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+      return migrated;
+    }
+    function saveState(){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    }
+    function activeScenario(){
+      const sc = appState.scenarios[appState.activeScenarioId];
+      if (sc) return sc;
+      const firstId = Object.keys(appState.scenarios)[0];
+      appState.activeScenarioId = firstId;
+      return appState.scenarios[firstId];
     }
 
     // ====== UI refs ======
     const svg = d3.select("#svg");
     const wrap = document.getElementById("mapWrap");
     const tip = document.getElementById("tip");
+
+    const scenarioSelect = document.getElementById("scenarioSelect");
+    const newScenarioBtn = document.getElementById("newScenarioBtn");
+    const renameScenarioBtn = document.getElementById("renameScenarioBtn");
+    const deleteScenarioBtn = document.getElementById("deleteScenarioBtn");
+    const groupSelect = document.getElementById("groupSelect");
+    const groupColorInput = document.getElementById("groupColorInput");
+    const groupPresetColors = document.getElementById("groupPresetColors");
+    const newGroupBtn = document.getElementById("newGroupBtn");
+    const renameGroupBtn = document.getElementById("renameGroupBtn");
+    const deleteGroupBtn = document.getElementById("deleteGroupBtn");
+    const pickModeBtn = document.getElementById("pickModeBtn");
+    const pageNotesBtn = document.getElementById("pageNotesBtn");
 
     const modalBackdrop = document.getElementById("modalBackdrop");
     const countryNameEl = document.getElementById("countryName");
@@ -620,6 +889,7 @@
     const postEditorBackdrop = document.getElementById("postEditorBackdrop");
     const postTitleInput = document.getElementById("postTitleInput");
     const postContentInput = document.getElementById("postContentInput");
+    const textColorInput = document.getElementById("textColorInput");
     const deletePostBtn = document.getElementById("deletePostBtn");
     const cancelPostBtn = document.getElementById("cancelPostBtn");
     const savePostBtn = document.getElementById("savePostBtn");
@@ -642,7 +912,123 @@
     function showToast(msg){
       toast.textContent = msg;
       toast.classList.add("show");
-      setTimeout(() => toast.classList.remove("show"), 900);
+      setTimeout(() => toast.classList.remove("show"), 1100);
+    }
+
+    // ====== App state ======
+    let appState = loadState();
+    let pickMode = false;
+    let modalMode = "country"; // country | page
+    let activeIso3 = null;
+    let activeName = null;
+    let activeSections = [];
+    let editorSectionId = null;
+    let editorIsNew = false;
+
+    function ensureScenarioGroups(sc){
+      if (!Array.isArray(sc.groups) || !sc.groups.length) {
+        const fallback = createGroup("Group 1", GROUP_PALETTE[0]);
+        sc.groups = [fallback];
+        sc.activeGroupId = fallback.id;
+      }
+      if (!sc.groups.some(g => g.id === sc.activeGroupId)) {
+        sc.activeGroupId = sc.groups[0].id;
+      }
+    }
+    function activeGroup(sc = activeScenario()){
+      ensureScenarioGroups(sc);
+      return sc.groups.find(g => g.id === sc.activeGroupId) || sc.groups[0];
+    }
+    function selectedCountryCount(sc){
+      ensureScenarioGroups(sc);
+      const set = new Set();
+      sc.groups.forEach(g => g.countries.forEach(c => set.add(String(c))));
+      return set.size;
+    }
+    function renderScenarioSelect(){
+      const list = Object.values(appState.scenarios);
+      scenarioSelect.innerHTML = "";
+      list.forEach(sc => {
+        ensureScenarioGroups(sc);
+        const opt = document.createElement("option");
+        opt.value = sc.id;
+        opt.textContent = `${sc.name} (${selectedCountryCount(sc)})`;
+        scenarioSelect.appendChild(opt);
+      });
+      scenarioSelect.value = appState.activeScenarioId;
+      renderGroupSelect();
+    }
+    function renderGroupSelect(){
+      const sc = activeScenario();
+      ensureScenarioGroups(sc);
+      groupSelect.innerHTML = "";
+      sc.groups.forEach((g, idx) => {
+        const opt = document.createElement("option");
+        opt.value = g.id;
+        opt.textContent = `${g.name} (${g.countries.length})`;
+        groupSelect.appendChild(opt);
+      });
+      groupSelect.value = sc.activeGroupId;
+      const grp = activeGroup(sc);
+      groupColorInput.value = grp.color || GROUP_PALETTE[0];
+      renderGroupColorPresets(grp.color || GROUP_PALETTE[0]);
+    }
+    function renderGroupColorPresets(activeColor){
+      groupPresetColors.innerHTML = "";
+      GROUP_PALETTE.forEach(color => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "preset-dot";
+        btn.title = `Preset ${color}`;
+        btn.style.background = color;
+        if (String(activeColor).toLowerCase() === String(color).toLowerCase()) {
+          btn.classList.add("active");
+        }
+        btn.addEventListener("click", () => {
+          const grp = activeGroup();
+          grp.color = color;
+          groupColorInput.value = color;
+          touchScenario();
+          renderScenarioCountryHighlight();
+          renderGroupColorPresets(color);
+          showToast("Group color updated");
+        });
+        groupPresetColors.appendChild(btn);
+      });
+    }
+    function setPickMode(on, silent = false){
+      pickMode = !!on;
+      pickModeBtn.classList.toggle("on", pickMode);
+      pickModeBtn.textContent = pickMode ? "Picking..." : "Pick Countries";
+      if (!silent) {
+        showToast(pickMode ? "Country pick mode enabled" : "Country pick mode disabled");
+      }
+    }
+    function touchScenario(){
+      activeScenario().updatedAt = new Date().toISOString();
+      saveState();
+    }
+    function countryGroupMap(sc = activeScenario()){
+      ensureScenarioGroups(sc);
+      const map = new Map();
+      sc.groups.forEach(group => {
+        group.countries.forEach(iso3 => map.set(String(iso3), group));
+      });
+      return map;
+    }
+    function toggleCountryInScenario(iso3){
+      const sc = activeScenario();
+      ensureScenarioGroups(sc);
+      const grp = activeGroup(sc);
+      const wasInActive = grp.countries.includes(String(iso3));
+      sc.groups.forEach(g => {
+        g.countries = g.countries.filter(c => String(c) !== String(iso3));
+      });
+      if (!wasInActive) grp.countries.push(String(iso3));
+      touchScenario();
+      renderScenarioSelect();
+      renderScenarioCountryHighlight();
+      showToast(wasInActive ? "Country removed from active group" : `Country added to ${grp.name}`);
     }
 
     // ====== Map setup ======
@@ -663,67 +1049,77 @@
     const gGraticule = gRoot.append("g");
     const gCountries = gRoot.append("g");
 
-    // background ocean
     gRoot.insert("rect", ":first-child")
       .attr("class", "ocean")
       .attr("x", 0).attr("y", 0)
       .attr("width", "100%").attr("height", "100%");
 
-    // graticule
     const graticule = d3.geoGraticule10();
-
-    // zoom behavior
     const zoom = d3.zoom()
       .scaleExtent([1, 8])
       .on("zoom", (event) => {
         gRoot.attr("transform", event.transform);
       });
-
     svg.call(zoom);
 
-    // hover-to-zoom (gentle focus)
     let hoverTimer = null;
     let lastHoverIso3 = null;
-    const HOVER_PAN_DEADZONE_RATIO = 0.22; // ignore small center offsets
-    const HOVER_PAN_FREEZE_SCALE = 1.6;    // don't auto-pan when zoom is still small
-
-    // data holders
-    let worldFeatures = null; // GeoJSON features
+    const HOVER_PAN_DEADZONE_RATIO = 0.22;
+    const HOVER_PAN_FREEZE_SCALE = 1.6;
+    let worldFeatures = null;
 
     async function loadWorld(){
-      // Use world-atlas 110m for speed; you can later switch to 50m for more detail.
       const topo = await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json").then(r => r.json());
       const geo = topojson.feature(topo, topo.objects.countries);
-
-      // world-atlas already includes English names as properties.name.
-      // Keep your existing storage/search key behavior: use the numeric id as a stable key.
       geo.features.forEach(f => {
         const name = (f.properties && f.properties.name) ? f.properties.name : "Unknown";
-        f.properties = {
-          name,
-          iso3: String(f.id)
-        };
+        f.properties = { name, iso3: String(f.id) };
       });
-
       worldFeatures = geo.features;
       resize();
     }
 
+    function renderScenarioCountryHighlight(){
+      const map = countryGroupMap();
+      gCountries.selectAll("path.country")
+        .classed("in-scenario", d => map.has(String(d.properties.iso3)))
+        .style("--group-fill", d => {
+          const group = map.get(String(d.properties.iso3));
+          if (!group?.color) return null;
+          return `${group.color}88`;
+        })
+        .style("--group-fill-hover", d => {
+          const group = map.get(String(d.properties.iso3));
+          if (!group?.color) return null;
+          return `${group.color}dd`;
+        })
+        .style("--group-stroke", d => {
+          const group = map.get(String(d.properties.iso3));
+          if (!group?.color) return null;
+          return `${group.color}e6`;
+        })
+        .style("--group-stroke-hover", d => {
+          const group = map.get(String(d.properties.iso3));
+          if (!group?.color) return null;
+          return `${group.color}ff`;
+        });
+    }
+    function clearActiveCountryStyle(){
+      gCountries.selectAll("path.country").classed("active", false);
+    }
+    function setActiveCountryStyle(iso3){
+      gCountries.selectAll("path.country").classed("active", d => String(d.properties.iso3) === String(iso3));
+    }
+
     function render(){
       if (!worldFeatures || !width || !height) return;
+      projection.fitSize([width, height], { type: "FeatureCollection", features: worldFeatures });
 
-      projection
-        .fitSize([width, height], { type: "FeatureCollection", features: worldFeatures });
-
-      // graticule path
-      const grat = gGraticule.selectAll("path").data([graticule]);
-      grat.join("path")
+      gGraticule.selectAll("path").data([graticule]).join("path")
         .attr("class", "graticule")
         .attr("d", path);
 
-      // countries
       const countries = gCountries.selectAll("path").data(worldFeatures, d => d.properties.iso3);
-
       countries.join(
         enter => enter.append("path")
           .attr("class", "country")
@@ -742,7 +1138,6 @@
             lastHoverIso3 = null;
           })
           .on("mouseenter", (event, d) => {
-            // gentle hover zoom after a short delay so it doesn't feel jittery
             const iso3 = d.properties.iso3;
             if (hoverTimer) clearTimeout(hoverTimer);
             hoverTimer = setTimeout(() => {
@@ -753,87 +1148,89 @@
           })
           .on("click", (event, d) => {
             event.stopPropagation();
+            if (pickMode) {
+              toggleCountryInScenario(String(d.properties.iso3));
+              return;
+            }
             openCountryModal(d);
           }),
-        update => update
-          .attr("d", path),
+        update => update.attr("d", path),
         exit => exit.remove()
       );
+      renderScenarioCountryHighlight();
+      if (modalBackdrop.classList.contains("show") && modalMode === "country" && activeIso3) {
+        setActiveCountryStyle(activeIso3);
+      } else {
+        clearActiveCountryStyle();
+      }
     }
 
-    // Focus/zoom helper
     function focusOnFeature(feature, targetScale = 2.4, duration = 500){
       const [[x0, y0], [x1, y1]] = path.bounds(feature);
       const dx = x1 - x0;
       const dy = y1 - y0;
       const cx = (x0 + x1) / 2;
       const cy = (y0 + y1) / 2;
-
-      // compute scale that fits the feature, then clamp to targetScale max
-      const fitScale = Math.min(8, 0.9 / Math.max(dx / width, dy / height));
-      const k = Math.max(1, Math.min(targetScale, fitScale));
-
       const t = d3.zoomTransform(svg.node());
+      const fitScale = Math.min(8, 0.9 / Math.max(dx / width, dy / height));
+      const desiredK = Math.max(1, Math.min(targetScale, fitScale));
+      const k = Math.max(t.k, desiredK);
       const viewCx = width / 2;
       const viewCy = height / 2;
       const deadzone = Math.min(width, height) * HOVER_PAN_DEADZONE_RATIO;
-
-      // where the feature center is on screen before this hover focus
       const currentScreenX = t.applyX(cx);
       const currentScreenY = t.applyY(cy);
       const offsetDist = Math.hypot(currentScreenX - viewCx, currentScreenY - viewCy);
-
-      // transform for "zoom only" (keep current view center stable, avoid panning)
       const txNoPan = viewCx - (k / t.k) * (viewCx - t.x);
       const tyNoPan = viewCy - (k / t.k) * (viewCy - t.y);
-
-      // transform for "fully center this feature"
       const txCenter = viewCx - k * cx;
       const tyCenter = viewCy - k * cy;
-
       let panFactor = 0;
-      if (k > HOVER_PAN_FREEZE_SCALE && offsetDist > deadzone){
-        // start moving only when far enough from center; ramp up smoothly
+      if (k > HOVER_PAN_FREEZE_SCALE && offsetDist > deadzone) {
         panFactor = Math.min(1, (offsetDist - deadzone) / deadzone);
       }
-
       const tx = txNoPan + (txCenter - txNoPan) * panFactor;
       const ty = tyNoPan + (tyCenter - tyNoPan) * panFactor;
-
-      svg.transition()
-        .duration(duration)
-        .call(zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(k));
+      svg.transition().duration(duration).call(zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(k));
     }
 
-    // Reset view
     resetBtn.addEventListener("click", () => {
       svg.transition().duration(500).call(zoom.transform, d3.zoomIdentity);
     });
 
-    // ====== Modal (country note) ======
-    let activeIso3 = null;
-    let activeName = null;
-    let activeSections = [];
-    let editorSectionId = null;
-    let editorIsNew = false;
-
-    function setActiveCountryStyle(iso3){
-      gCountries.selectAll("g.country-wrap").classed("active", d => d.properties.iso3 === iso3);
-      gCountries.selectAll("path.country").classed("active", d => d.properties.iso3 === iso3);
-    }
-
+    // ====== Modal notes ======
     function pickCardSize(sec, idx){
       const len = (sec.title?.length || 0) + (sec.content?.length || 0);
       if (len > 220 || idx % 7 === 0) return "l";
       if (len > 90 || idx % 3 === 0) return "m";
       return "s";
     }
-
-    function sectionPreview(sec){
-      const text = (sec.content || "").replace(/\s+/g, " ").trim();
-      return text || "(Empty content)";
+    function escapeHtml(text){
+      return String(text || "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
     }
-
+    function setEditorContent(raw){
+      const content = String(raw || "");
+      const looksLikeHtml = /<\/?[a-z][\s\S]*>/i.test(content);
+      postContentInput.innerHTML = looksLikeHtml
+        ? content
+        : escapeHtml(content).replace(/\n/g, "<br>");
+    }
+    function getEditorContent(){
+      const raw = String(postContentInput.innerHTML || "").trim();
+      if (!raw || raw === "<br>" || raw === "<div><br></div>") return "";
+      return raw;
+    }
+    function sectionPreview(sec){
+      const html = String(sec.content || "");
+      const text = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+      const imgCount = (html.match(/<img\b/gi) || []).length;
+      if (!text && !imgCount) return "(Empty content)";
+      if (!text && imgCount) return `[${imgCount} image${imgCount > 1 ? "s" : ""}]`;
+      return imgCount ? `${text} [${imgCount} image${imgCount > 1 ? "s" : ""}]` : text;
+    }
     function renderNotesBoard(){
       notesBoardEl.innerHTML = "";
       emptyHintEl.style.display = activeSections.length ? "none" : "block";
@@ -841,54 +1238,77 @@
         const card = document.createElement("article");
         card.className = `note-card ${pickCardSize(sec, idx)}`;
         card.title = "Click to view/edit";
-
         const title = document.createElement("h3");
         title.textContent = sec.title || "Untitled Post";
-
         const content = document.createElement("p");
         content.textContent = sectionPreview(sec);
-
         card.appendChild(title);
         card.appendChild(content);
         card.addEventListener("click", () => openPostEditor(sec.id, false));
         notesBoardEl.appendChild(card);
       });
     }
-
+    function updateModalHeader(){
+      const sc = activeScenario();
+      if (modalMode === "country") {
+        countryNameEl.textContent = activeName || "Unknown";
+        countryCodeEl.textContent = activeIso3 || "—";
+        emptyHintEl.textContent = "No notes yet. Click + in the top-right to create one.";
+        saveBtn.textContent = "Save";
+        clearBtn.textContent = "Clear";
+        clearBtn.title = "Clear all notes for this country";
+      } else {
+        countryNameEl.textContent = `${sc.name} - Page Notes`;
+        countryCodeEl.textContent = `${selectedCountryCount(sc)} selected countries`;
+        emptyHintEl.textContent = "No page notes yet. Click + in the top-right to create one.";
+        saveBtn.textContent = "Save Page";
+        clearBtn.textContent = "Clear Page";
+        clearBtn.title = "Clear all page notes for this scenario";
+      }
+    }
     function openPostEditor(sectionId = null, isNew = false){
       editorSectionId = sectionId;
       editorIsNew = isNew;
-
       if (isNew) {
         postTitleInput.value = "";
-        postContentInput.value = "";
+        setEditorContent("");
         deletePostBtn.style.visibility = "hidden";
       } else {
         const sec = activeSections.find(s => s.id === sectionId);
         if (!sec) return;
         postTitleInput.value = sec.title || "";
-        postContentInput.value = sec.content || "";
+        setEditorContent(sec.content || "");
         deletePostBtn.style.visibility = "visible";
       }
-
       postEditorBackdrop.classList.add("show");
       setTimeout(() => postTitleInput.focus(), 40);
     }
-
     function closePostEditor(){
       postEditorBackdrop.classList.remove("show");
       editorSectionId = null;
       editorIsNew = false;
     }
-
+    function writeActiveSections(){
+      const sc = activeScenario();
+      const now = new Date().toISOString();
+      if (modalMode === "country" && activeIso3) {
+        sc.countryNotes[activeIso3] = {
+          name: activeName || "",
+          sections: normalizeSections(activeSections),
+          updatedAt: now
+        };
+      } else if (modalMode === "page") {
+        sc.pageSections = normalizeSections(activeSections);
+      }
+      sc.updatedAt = now;
+      saveState();
+    }
     function saveCurrentPost(){
       const title = (postTitleInput.value || "").trim() || "Untitled Post";
-      const content = postContentInput.value || "";
+      const content = getEditorContent();
       const now = new Date().toISOString();
-
       if (editorIsNew) {
-        const section = createSection("", title, content, now);
-        activeSections.push(section);
+        activeSections.push(createSection("", title, content, now));
       } else {
         const sec = activeSections.find(s => s.id === editorSectionId);
         if (!sec) return;
@@ -896,51 +1316,108 @@
         sec.content = content;
         sec.updatedAt = now;
       }
-
-      writeCountrySections(activeIso3, activeName, activeSections);
+      writeActiveSections();
       renderNotesBoard();
       closePostEditor();
       showToast("Post saved ✅");
     }
-
     function deleteCurrentPost(){
       if (editorIsNew || !editorSectionId) return;
       const sec = activeSections.find(s => s.id === editorSectionId);
       if (!sec) return;
       if (!confirm(`Delete post "${sec.title || "Untitled Post"}"?`)) return;
       activeSections = activeSections.filter(s => s.id !== editorSectionId);
-      writeCountrySections(activeIso3, activeName, activeSections);
+      writeActiveSections();
       renderNotesBoard();
       closePostEditor();
       showToast("Post deleted");
     }
-
     function openCountryModal(d){
+      modalMode = "country";
       const { iso3, name } = d.properties;
-      activeIso3 = iso3;
+      activeIso3 = String(iso3);
       activeName = name;
-
-      setActiveCountryStyle(iso3);
-      countryNameEl.textContent = name;
-      countryCodeEl.textContent = iso3;
-
-      const record = readCountryRecord(iso3, name);
-      activeSections = record.sections;
+      const record = normalizeCountryRecord(activeScenario().countryNotes[activeIso3], name);
+      activeSections = normalizeSections(record.sections);
+      updateModalHeader();
       renderNotesBoard();
       closePostEditor();
-
+      setActiveCountryStyle(activeIso3);
       modalBackdrop.classList.add("show");
     }
-
+    function openPageModal(){
+      modalMode = "page";
+      activeIso3 = null;
+      activeName = null;
+      activeSections = normalizeSections(activeScenario().pageSections);
+      updateModalHeader();
+      renderNotesBoard();
+      closePostEditor();
+      clearActiveCountryStyle();
+      modalBackdrop.classList.add("show");
+    }
     function closeModal(){
       modalBackdrop.classList.remove("show");
       closePostEditor();
+      clearActiveCountryStyle();
+    }
+    function doSave(){
+      writeActiveSections();
+      showToast(modalMode === "page" ? "Page notes saved ✅" : "Saved ✅");
+    }
+    function clearCurrentScope(){
+      if (modalMode === "country" && activeIso3) {
+        if (!confirm("Are you sure you want to clear all notes for this country?")) return;
+        delete activeScenario().countryNotes[activeIso3];
+        activeSections = [];
+      } else if (modalMode === "page") {
+        if (!confirm("Are you sure you want to clear all page notes in this scenario?")) return;
+        activeScenario().pageSections = [];
+        activeSections = [];
+      }
+      touchScenario();
+      renderNotesBoard();
+      closePostEditor();
+      showToast("Cleared");
     }
 
     addPostFab.addEventListener("click", () => openPostEditor(null, true));
     savePostBtn.addEventListener("click", saveCurrentPost);
     deletePostBtn.addEventListener("click", deleteCurrentPost);
     cancelPostBtn.addEventListener("click", closePostEditor);
+    saveBtn.addEventListener("click", doSave);
+    clearBtn.addEventListener("click", clearCurrentScope);
+    pageNotesBtn.addEventListener("click", openPageModal);
+    postEditorBackdrop.querySelector(".editor-toolbar")?.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-cmd]");
+      if (!btn) return;
+      const cmd = btn.getAttribute("data-cmd");
+      if (!cmd) return;
+      postContentInput.focus();
+      document.execCommand(cmd, false, null);
+    });
+    textColorInput.addEventListener("input", () => {
+      postContentInput.focus();
+      document.execCommand("styleWithCSS", false, true);
+      document.execCommand("foreColor", false, textColorInput.value);
+    });
+    postContentInput.addEventListener("paste", (e) => {
+      const items = Array.from(e.clipboardData?.items || []);
+      const imageItem = items.find(item => item.type && item.type.startsWith("image/"));
+      if (!imageItem) return;
+      e.preventDefault();
+      const file = imageItem.getAsFile();
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const src = String(reader.result || "");
+        if (!src) return;
+        const imgHtml = `<img src="${src}" alt="pasted-image" />`;
+        document.execCommand("insertHTML", false, imgHtml);
+      };
+      reader.readAsDataURL(file);
+    });
+
     postEditorBackdrop.addEventListener("click", (e) => {
       if (e.target === postEditorBackdrop) closePostEditor();
     });
@@ -953,7 +1430,6 @@
         if (postEditorBackdrop.classList.contains("show")) closePostEditor();
         else closeModal();
       }
-      // Cmd/Ctrl+S saves when modal open
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s" && modalBackdrop.classList.contains("show")) {
         e.preventDefault();
         if (postEditorBackdrop.classList.contains("show")) saveCurrentPost();
@@ -961,57 +1437,166 @@
       }
     });
 
-    function doSave(){
-      if (!activeIso3) return;
-      writeCountrySections(activeIso3, activeName, activeSections);
-      showToast("Saved ✅");
-    }
-
-    saveBtn.addEventListener("click", doSave);
-
-    clearBtn.addEventListener("click", () => {
-      if (!activeIso3) return;
-      if (!confirm("Are you sure you want to clear all posts for this country?")) return;
-      clearCountryNotes(activeIso3);
-      activeSections = [];
-      renderNotesBoard();
-      closePostEditor();
-      showToast("Cleared");
+    // ====== Scenario actions ======
+    scenarioSelect.addEventListener("change", () => {
+      const id = scenarioSelect.value;
+      if (!appState.scenarios[id]) return;
+      appState.activeScenarioId = id;
+      saveState();
+      renderScenarioSelect();
+      renderScenarioCountryHighlight();
+      if (modalBackdrop.classList.contains("show")) {
+        closeModal();
+      }
+      showToast("Switched scenario");
+    });
+    groupSelect.addEventListener("change", () => {
+      const sc = activeScenario();
+      ensureScenarioGroups(sc);
+      if (!sc.groups.some(g => g.id === groupSelect.value)) return;
+      sc.activeGroupId = groupSelect.value;
+      touchScenario();
+      renderGroupSelect();
+      showToast(`Active group: ${activeGroup(sc).name}`);
+    });
+    groupColorInput.addEventListener("input", () => {
+      const grp = activeGroup();
+      grp.color = groupColorInput.value;
+      touchScenario();
+      renderScenarioCountryHighlight();
+      renderGroupColorPresets(grp.color);
+      showToast("Group color updated");
+    });
+    newGroupBtn.addEventListener("click", () => {
+      const sc = activeScenario();
+      ensureScenarioGroups(sc);
+      const defaultName = `Group ${sc.groups.length + 1}`;
+      const name = (prompt("Group name?", defaultName) || "").trim();
+      if (!name) return;
+      const color = GROUP_PALETTE[sc.groups.length % GROUP_PALETTE.length];
+      const group = createGroup(name, color);
+      sc.groups.push(group);
+      sc.activeGroupId = group.id;
+      touchScenario();
+      renderScenarioSelect();
+      showToast("Group created");
+    });
+    renameGroupBtn.addEventListener("click", () => {
+      const sc = activeScenario();
+      ensureScenarioGroups(sc);
+      const grp = activeGroup(sc);
+      const name = (prompt("Rename group", grp.name) || "").trim();
+      if (!name) return;
+      grp.name = name;
+      touchScenario();
+      renderScenarioSelect();
+      showToast("Group renamed");
+    });
+    deleteGroupBtn.addEventListener("click", () => {
+      const sc = activeScenario();
+      ensureScenarioGroups(sc);
+      if (sc.groups.length <= 1) {
+        alert("At least one group must remain.");
+        return;
+      }
+      const grp = activeGroup(sc);
+      if (!confirm(`Delete group "${grp.name}"? Countries in this group will be unassigned.`)) return;
+      sc.groups = sc.groups.filter(g => g.id !== grp.id);
+      sc.activeGroupId = sc.groups[0].id;
+      touchScenario();
+      renderScenarioSelect();
+      renderScenarioCountryHighlight();
+      showToast("Group deleted");
+    });
+    newScenarioBtn.addEventListener("click", () => {
+      const name = (prompt("Scenario name?", "New Scenario") || "").trim();
+      if (!name) return;
+      const sc = createScenario(name);
+      appState.scenarios[sc.id] = sc;
+      appState.activeScenarioId = sc.id;
+      saveState();
+      renderScenarioSelect();
+      renderScenarioCountryHighlight();
+      showToast("Scenario created");
+    });
+    renameScenarioBtn.addEventListener("click", () => {
+      const sc = activeScenario();
+      const name = (prompt("Rename scenario", sc.name) || "").trim();
+      if (!name) return;
+      sc.name = name;
+      touchScenario();
+      renderScenarioSelect();
+      if (modalMode === "page" && modalBackdrop.classList.contains("show")) updateModalHeader();
+      showToast("Scenario renamed");
+    });
+    deleteScenarioBtn.addEventListener("click", () => {
+      const ids = Object.keys(appState.scenarios);
+      if (ids.length <= 1) {
+        alert("At least one scenario must remain.");
+        return;
+      }
+      const sc = activeScenario();
+      if (!confirm(`Delete scenario "${sc.name}"?`)) return;
+      delete appState.scenarios[sc.id];
+      appState.activeScenarioId = Object.keys(appState.scenarios)[0];
+      saveState();
+      renderScenarioSelect();
+      renderScenarioCountryHighlight();
+      if (modalBackdrop.classList.contains("show")) closeModal();
+      showToast("Scenario deleted");
+    });
+    pickModeBtn.addEventListener("click", () => {
+      setPickMode(!pickMode);
     });
 
     // ====== Export / Import ======
+    function uniqueScenarioId(baseId){
+      let id = String(baseId || uid("scenario"));
+      while (appState.scenarios[id]) id = uid("scenario");
+      return id;
+    }
     exportBtn.addEventListener("click", () => {
-      const all = normalizeAllNotes(readAllNotes());
-      const blob = new Blob([JSON.stringify(all, null, 2)], { type: "application/json" });
+      const payload = normalizeState(appState);
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "geo-notebook-notes.json";
+      a.download = "geo-notebook-scenarios.json";
       document.body.appendChild(a);
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
     });
-
     importBtn.addEventListener("click", () => importFile.click());
     importFile.addEventListener("change", async () => {
       const file = importFile.files?.[0];
       if (!file) return;
       try {
         const text = await file.text();
-        const incoming = normalizeAllNotes(JSON.parse(text));
-        const all = readAllNotes();
-        // merge (incoming overwrites same iso3)
-        for (const [k, v] of Object.entries(incoming)) all[k] = v;
-        writeAllNotes(all);
-        showToast("Import successful ✅");
-        // if modal open, refresh form
-        if (activeIso3) {
-          const record = readCountryRecord(activeIso3, activeName);
-          activeSections = record.sections;
-          renderNotesBoard();
-          closePostEditor();
+        const parsed = JSON.parse(text);
+        if (parsed && parsed.scenarios) {
+          const incoming = normalizeState(parsed);
+          const incomingIdMap = {};
+          for (const sc of Object.values(incoming.scenarios)) {
+            const oldId = sc.id;
+            const newId = uniqueScenarioId(sc.id);
+            sc.id = newId;
+            appState.scenarios[newId] = sc;
+            incomingIdMap[oldId] = newId;
+          }
+          appState.activeScenarioId = incomingIdMap[incoming.activeScenarioId] || Object.keys(appState.scenarios)[0];
+        } else if (parsed && typeof parsed === "object") {
+          const sc = activeScenario();
+          const incomingNotes = normalizeCountryNotes(parsed);
+          for (const [iso3, rec] of Object.entries(incomingNotes)) sc.countryNotes[iso3] = rec;
+        } else {
+          throw new Error("Invalid import payload");
         }
+        saveState();
+        renderScenarioSelect();
+        renderScenarioCountryHighlight();
+        if (modalBackdrop.classList.contains("show")) closeModal();
+        showToast("Import successful ✅");
       } catch (e) {
         alert("Import failed: invalid JSON format");
       } finally {
@@ -1019,93 +1604,76 @@
       }
     });
 
-    // ====== Search (highlight + optional zoom) ======
+    // ====== Search ======
     function clearSearch(){
       searchInput.value = "";
       gCountries.selectAll("path.country").classed("match", false);
     }
-
     function applySearch(q){
       const query = (q || "").trim();
       if (!query){
         gCountries.selectAll("path.country").classed("match", false);
         return [];
       }
-
       const qLower = query.toLowerCase();
       const isNumeric = /^\d+$/.test(query);
-
       const matches = worldFeatures.filter(f => {
         const id = String(f.properties.iso3);
         const name = String(f.properties.name || "");
         if (isNumeric) return id === query;
         return name.toLowerCase().includes(qLower) || id === query;
       });
-
       const matchSet = new Set(matches.map(m => String(m.properties.iso3)));
       gCountries.selectAll("path.country").classed("match", d => matchSet.has(String(d.properties.iso3)));
-
       return matches;
     }
-
     function openSearch(){
       searchBox.classList.add("show");
       setTimeout(() => searchInput.focus(), 0);
     }
-
     function closeSearch(){
       searchBox.classList.remove("show");
       clearSearch();
     }
-
     searchBtn.addEventListener("click", () => {
       if (searchBox.classList.contains("show")) closeSearch();
       else openSearch();
     });
-
     searchClear.addEventListener("click", () => {
       clearSearch();
       searchInput.focus();
     });
-
     searchInput.addEventListener("input", () => {
       applySearch(searchInput.value);
     });
-
     searchInput.addEventListener("keydown", (e) => {
-      if (e.key === "Escape") {
-        closeSearch();
-      }
+      if (e.key === "Escape") closeSearch();
       if (e.key === "Enter") {
         const matches = applySearch(searchInput.value);
         if (matches.length >= 1) {
-          // Prefer exact name match if available
           const q = searchInput.value.trim().toLowerCase();
           const exact = matches.find(m => String(m.properties.name || "").toLowerCase() === q) || matches[0];
           focusOnFeature(exact, 3.0, 550);
         }
       }
     });
-
-    // Close search when clicking outside the search UI
     document.addEventListener("click", (e) => {
       const target = e.target;
       if (!searchBox.classList.contains("show")) return;
       if (target === searchBtn || searchWrapContains(target)) return;
       closeSearch();
     });
-
     function searchWrapContains(node){
       const wrapEl = document.getElementById("searchWrap");
       return wrapEl && wrapEl.contains(node);
     }
-
-    // Click empty space closes tooltip
     svg.on("click", () => {
       tip.classList.remove("show");
     });
 
     // Start
+    renderScenarioSelect();
+    setPickMode(false, true);
     loadWorld();
   </script>
 </body>
