@@ -212,6 +212,56 @@
       height: 100%;
       width: 100%;
     }
+    #scenarioLegend {
+      position: absolute;
+      left: 14px;
+      bottom: 14px;
+      z-index: 30;
+      min-width: 170px;
+      max-width: 300px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(251,252,248,.9);
+      box-shadow: 0 8px 20px rgba(65,85,59,.12);
+      backdrop-filter: blur(4px);
+      font-size: 11px;
+      color: var(--text);
+    }
+    .legend-title {
+      margin: 0 0 6px;
+      font-weight: 650;
+      color: var(--muted);
+      letter-spacing: .2px;
+    }
+    .legend-list {
+      display: grid;
+      gap: 5px;
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      opacity: .85;
+      transition: opacity 120ms ease, transform 120ms ease, font-weight 120ms ease;
+    }
+    .legend-item.active {
+      opacity: 1;
+      font-weight: 700;
+      transform: translateX(1px);
+    }
+    .legend-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(0,0,0,.2);
+      flex: 0 0 auto;
+    }
+    .legend-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
 
     svg {
       width: 100%;
@@ -258,6 +308,31 @@
       fill: var(--fillHover);
       stroke: var(--strokeHover);
       stroke-width: 1.35;
+    }
+    .country.multi-group {
+      fill: var(--group-pattern-fill, var(--group-fill));
+      stroke-width: 1.3;
+    }
+    .country.multi-group:hover {
+      stroke-width: 1.7;
+      filter: brightness(0.92);
+    }
+    .country.has-notes {
+      stroke-width: 1.4;
+    }
+    .note-marker {
+      fill: #2f3a2f;
+      stroke: rgba(255,255,255,.9);
+      stroke-width: 0.8;
+      pointer-events: none;
+      opacity: .9;
+    }
+    .note-marker.ring {
+      fill: none;
+      stroke: rgba(47,58,47,.38);
+      stroke-width: 0.8;
+      opacity: .9;
+      pointer-events: none;
     }
 
     .graticule {
@@ -456,7 +531,7 @@
     }
 
     #postEditorBackdrop {
-      position: absolute;
+      position: fixed;
       inset: 0;
       display: none;
       align-items: center;
@@ -464,7 +539,7 @@
       padding: 14px;
       background: rgba(96,114,87,.16);
       backdrop-filter: blur(4px);
-      z-index: 4;
+      z-index: 1200;
     }
 
     #postEditorBackdrop.show { display: flex; }
@@ -570,6 +645,10 @@
       border: 1px dashed rgba(104,126,93,.36);
       border-radius: 12px;
       padding: 12px;
+      margin-top: 0;
+      margin-right: 52px;
+      width: fit-content;
+      max-width: calc(100% - 64px);
       font-size: 12px;
       color: var(--muted);
       background: #f5f8f0;
@@ -660,6 +739,7 @@
 
     <div id="mapWrap">
       <div id="tip"></div>
+      <div id="scenarioLegend" aria-label="Scenario legend"></div>
       <svg id="svg" aria-label="World map"></svg>
     </div>
   </div>
@@ -741,12 +821,21 @@
     }
     function normalizeSections(rawSections){
       if (!Array.isArray(rawSections)) return [];
-      return rawSections.map((s, idx) => createSection(
+      const mapped = rawSections.map((s, idx) => createSection(
         s?.id || `legacy_${idx}_${Date.now()}`,
         s?.title || `Post ${idx + 1}`,
         s?.content || "",
         s?.updatedAt
       ));
+      const seen = new Set();
+      const deduped = [];
+      for (const sec of mapped){
+        const sig = `${String(sec.title || "").trim()}||${String(sec.content || "").trim()}`;
+        if (seen.has(sig)) continue;
+        seen.add(sig);
+        deduped.push(sec);
+      }
+      return deduped;
     }
     function normalizeCountryRecord(raw, fallbackName){
       const baseName = raw?.name || fallbackName || "";
@@ -848,13 +937,62 @@
       const activeScenarioId = scenarios[raw.activeScenarioId] ? raw.activeScenarioId : ids[0];
       return { activeScenarioId, scenarios };
     }
+    function dedupeScenariosByName(state){
+      const byKey = new Map();
+      const scenarioList = Object.values(state.scenarios || {});
+      const parseTs = (v) => Date.parse(v?.updatedAt || "") || 0;
+      const richness = (v) => {
+        const groupCount = Array.isArray(v?.groups) ? v.groups.length : 0;
+        const pageCount = Array.isArray(v?.pageSections) ? v.pageSections.length : 0;
+        const countryCount = Object.keys(v?.countryNotes || {}).length;
+        return groupCount + pageCount + countryCount;
+      };
+      const keyOf = (v) => String(v?.name || "").trim().toLowerCase();
+
+      for (const sc of scenarioList){
+        const key = keyOf(sc);
+        if (!key){
+          byKey.set(sc.id, sc);
+          continue;
+        }
+        const prev = byKey.get(key);
+        if (!prev){
+          byKey.set(key, sc);
+          continue;
+        }
+        const prevTs = parseTs(prev);
+        const curTs = parseTs(sc);
+        if (curTs > prevTs){
+          byKey.set(key, sc);
+          continue;
+        }
+        if (curTs === prevTs && richness(sc) > richness(prev)){
+          byKey.set(key, sc);
+        }
+      }
+
+      const kept = Array.from(byKey.values());
+      const scenarios = {};
+      kept.forEach(sc => { scenarios[sc.id] = sc; });
+      const fallbackId = kept[0]?.id || createBaseState().activeScenarioId;
+      const activeScenarioId = scenarios[state.activeScenarioId] ? state.activeScenarioId : fallbackId;
+      const removedCount = scenarioList.length - kept.length;
+      return {
+        state: { activeScenarioId, scenarios },
+        removedCount
+      };
+    }
     function readJSONFromStorage(key){
       try { return JSON.parse(localStorage.getItem(key) || "null"); }
       catch { return null; }
     }
     function loadState(){
       const v2 = readJSONFromStorage(STORAGE_KEY);
-      if (v2) return normalizeState(v2);
+      if (v2) {
+        const normalized = normalizeState(v2);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+        return normalized;
+      }
       const legacy = readJSONFromStorage(LEGACY_STORAGE_KEY) || {};
       const migrated = normalizeState(legacy);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
@@ -875,6 +1013,7 @@
     const svg = d3.select("#svg");
     const wrap = document.getElementById("mapWrap");
     const tip = document.getElementById("tip");
+    const scenarioLegend = document.getElementById("scenarioLegend");
 
     const scenarioSelect = document.getElementById("scenarioSelect");
     const newScenarioBtn = document.getElementById("newScenarioBtn");
@@ -954,6 +1093,24 @@
       sc.groups.forEach(g => g.countries.forEach(c => set.add(String(c))));
       return set.size;
     }
+    function normalizeHexColor(color){
+      const v = String(color || "").trim();
+      const m6 = /^#([0-9a-fA-F]{6})$/.exec(v);
+      if (m6) return `#${m6[1].toLowerCase()}`;
+      const m3 = /^#([0-9a-fA-F]{3})$/.exec(v);
+      if (m3) {
+        const [r, g, b] = m3[1].toLowerCase().split("");
+        return `#${r}${r}${g}${g}${b}${b}`;
+      }
+      return "#95a78d";
+    }
+    function colorWithAlpha(hex, alphaHex){
+      return `${normalizeHexColor(hex)}${alphaHex}`;
+    }
+    function stripePatternId(colors){
+      const key = colors.map(c => normalizeHexColor(c).slice(1)).join("_");
+      return `pat_${key}`;
+    }
     function renderScenarioSelect(){
       const list = Object.values(appState.scenarios);
       scenarioSelect.innerHTML = "";
@@ -981,6 +1138,34 @@
       const grp = activeGroup(sc);
       groupColorInput.value = grp.color || GROUP_PALETTE[0];
       renderGroupColorPresets(grp.color || GROUP_PALETTE[0]);
+      renderScenarioLegend();
+    }
+    function renderScenarioLegend(){
+      const sc = activeScenario();
+      ensureScenarioGroups(sc);
+      if (!sc.groups.length) {
+        scenarioLegend.style.display = "none";
+        scenarioLegend.innerHTML = "";
+        return;
+      }
+      scenarioLegend.style.display = "block";
+      const title = `<p class=\"legend-title\">${sc.name} Groups</p>`;
+      const rows = sc.groups.map(g => {
+        const color = normalizeHexColor(g.color || GROUP_PALETTE[0]);
+        const count = Array.isArray(g.countries) ? g.countries.length : 0;
+        return `<div class=\"legend-item\" data-group-id=\"${g.id}\"><span class=\"legend-swatch\" style=\"background:${color}\"></span><span class=\"legend-text\">${g.name} (${count})</span></div>`;
+      }).join("");
+      scenarioLegend.innerHTML = `${title}<div class=\"legend-list\">${rows}</div>`;
+    }
+    function highlightLegendByCountry(iso3 = null){
+      const items = scenarioLegend.querySelectorAll(".legend-item");
+      items.forEach(el => el.classList.remove("active"));
+      if (!iso3) return;
+      const groups = countryGroupMap().get(String(iso3)) || [];
+      const ids = new Set(groups.map(g => g.id));
+      items.forEach(el => {
+        if (ids.has(el.getAttribute("data-group-id"))) el.classList.add("active");
+      });
     }
     function renderGroupColorPresets(activeColor){
       groupPresetColors.innerHTML = "";
@@ -1021,7 +1206,11 @@
       ensureScenarioGroups(sc);
       const map = new Map();
       sc.groups.forEach(group => {
-        group.countries.forEach(iso3 => map.set(String(iso3), group));
+        group.countries.forEach(iso3 => {
+          const key = String(iso3);
+          if (!map.has(key)) map.set(key, []);
+          map.get(key).push(group);
+        });
       });
       return map;
     }
@@ -1029,14 +1218,14 @@
       const sc = activeScenario();
       ensureScenarioGroups(sc);
       const grp = activeGroup(sc);
-      const wasInActive = grp.countries.includes(String(iso3));
-      sc.groups.forEach(g => {
-        g.countries = g.countries.filter(c => String(c) !== String(iso3));
-      });
-      if (!wasInActive) grp.countries.push(String(iso3));
+      const key = String(iso3);
+      const wasInActive = grp.countries.includes(key);
+      if (wasInActive) grp.countries = grp.countries.filter(c => String(c) !== key);
+      else grp.countries.push(key);
       touchScenario();
       renderScenarioSelect();
       renderScenarioCountryHighlight();
+      renderScenarioLegend();
       showToast(wasInActive ? "Country removed from active group" : `Country added to ${grp.name}`);
     }
 
@@ -1054,9 +1243,11 @@
     const projection = d3.geoNaturalEarth1();
     const path = d3.geoPath(projection);
 
+    const gDefs = svg.append("defs");
     const gRoot = svg.append("g");
     const gGraticule = gRoot.append("g");
     const gCountries = gRoot.append("g");
+    const gNoteMarkers = gRoot.append("g");
 
     gRoot.insert("rect", ":first-child")
       .attr("class", "ocean")
@@ -1088,30 +1279,138 @@
       resize();
     }
 
+    function ensureStripePattern(colors){
+      const normalized = colors.slice(0, 3).map(normalizeHexColor);
+      const id = stripePatternId(normalized);
+      if (!gDefs.select(`#${id}`).empty()) return id;
+
+      const p = gDefs.append("pattern")
+        .attr("id", id)
+        .attr("patternUnits", "userSpaceOnUse")
+        .attr("width", 8)
+        .attr("height", 8)
+        .attr("patternTransform", "rotate(45)");
+
+      // base color
+      p.append("rect")
+        .attr("x", 0).attr("y", 0)
+        .attr("width", 8).attr("height", 8)
+        .attr("fill", normalized[0]);
+
+      // second stripe
+      if (normalized[1]) {
+        p.append("rect")
+          .attr("x", 0).attr("y", 0)
+          .attr("width", 4).attr("height", 8)
+          .attr("fill", normalized[1]);
+      }
+
+      // third stripe (optional, thinner accent)
+      if (normalized[2]) {
+        p.append("rect")
+          .attr("x", 3).attr("y", 0)
+          .attr("width", 2).attr("height", 8)
+          .attr("fill", normalized[2]);
+      }
+
+      return id;
+    }
+
     function renderScenarioCountryHighlight(){
       const map = countryGroupMap();
+      gCountries.selectAll("path.country").each(function(d){
+        const iso = String(d.properties.iso3);
+        const groups = map.get(iso) || [];
+        const sel = d3.select(this);
+        const inScenario = groups.length > 0;
+        const multi = groups.length > 1;
+        sel.classed("in-scenario", inScenario);
+        sel.classed("multi-group", multi);
+
+        if (!inScenario) {
+          sel.style("--group-fill", null)
+            .style("--group-fill-hover", null)
+            .style("--group-stroke", null)
+            .style("--group-stroke-hover", null)
+            .style("--group-pattern-fill", null);
+          return;
+        }
+
+        const colors = groups.map(g => normalizeHexColor(g.color || GROUP_PALETTE[0]));
+        const main = colors[0];
+        sel.style("--group-stroke", colorWithAlpha(main, "f2"))
+          .style("--group-stroke-hover", colorWithAlpha(main, "ff"));
+
+        if (!multi) {
+          sel.style("--group-fill", colorWithAlpha(main, "99"))
+            .style("--group-fill-hover", colorWithAlpha(main, "ee"))
+            .style("--group-pattern-fill", null);
+          return;
+        }
+
+        const patternId = ensureStripePattern(colors);
+        sel.style("--group-fill", colorWithAlpha(main, "99"))
+          .style("--group-fill-hover", colorWithAlpha(main, "ee"))
+          .style("--group-pattern-fill", `url(#${patternId})`);
+      });
+    }
+    function countryHasNotes(iso3){
+      const rec = activeScenario().countryNotes?.[String(iso3)];
+      const sections = normalizeSections(rec?.sections);
+      return sections.length > 0;
+    }
+    function markerGeometryForFeature(feature){
+      if (!feature || !feature.geometry) return feature;
+      const g = feature.geometry;
+      if (g.type !== "MultiPolygon" || !Array.isArray(g.coordinates) || !g.coordinates.length) {
+        return feature;
+      }
+      let best = g.coordinates[0];
+      let bestArea = -1;
+      for (const poly of g.coordinates){
+        const polyFeature = { type: "Feature", properties: feature.properties, geometry: { type: "Polygon", coordinates: poly } };
+        const area = d3.geoArea(polyFeature);
+        if (area > bestArea){
+          bestArea = area;
+          best = poly;
+        }
+      }
+      return { type: "Feature", properties: feature.properties, geometry: { type: "Polygon", coordinates: best } };
+    }
+    function renderNoteMarkers(){
+      if (!worldFeatures) return;
+      const noted = worldFeatures.filter(f => countryHasNotes(f.properties.iso3));
       gCountries.selectAll("path.country")
-        .classed("in-scenario", d => map.has(String(d.properties.iso3)))
-        .style("--group-fill", d => {
-          const group = map.get(String(d.properties.iso3));
-          if (!group?.color) return null;
-          return `${group.color}88`;
-        })
-        .style("--group-fill-hover", d => {
-          const group = map.get(String(d.properties.iso3));
-          if (!group?.color) return null;
-          return `${group.color}dd`;
-        })
-        .style("--group-stroke", d => {
-          const group = map.get(String(d.properties.iso3));
-          if (!group?.color) return null;
-          return `${group.color}e6`;
-        })
-        .style("--group-stroke-hover", d => {
-          const group = map.get(String(d.properties.iso3));
-          if (!group?.color) return null;
-          return `${group.color}ff`;
-        });
+        .classed("has-notes", d => countryHasNotes(d.properties.iso3));
+
+      const markerData = noted.map(f => {
+        const markerFeature = markerGeometryForFeature(f);
+        const [x, y] = path.centroid(markerFeature);
+        const [[x0, y0], [x1, y1]] = path.bounds(markerFeature);
+        const minDim = Math.max(0, Math.min(x1 - x0, y1 - y0));
+        const dotR = Math.max(0.9, Math.min(2.0, minDim * 0.18));
+        const ringR = dotR + 0.9;
+        return { f, x, y, dotR, ringR };
+      }).filter(d => Number.isFinite(d.x) && Number.isFinite(d.y));
+
+      const rings = gNoteMarkers.selectAll("circle.note-marker.ring")
+        .data(markerData, d => d.f.properties.iso3);
+      rings.join(
+        enter => enter.append("circle")
+          .attr("class", "note-marker ring"),
+        update => update,
+        exit => exit.remove()
+      ).attr("cx", d => d.x).attr("cy", d => d.y).attr("r", d => d.ringR);
+
+      const dots = gNoteMarkers.selectAll("circle.note-marker.dot")
+        .data(markerData, d => d.f.properties.iso3);
+      dots.join(
+        enter => enter.append("circle")
+          .attr("class", "note-marker dot")
+          .attr("r", d => d.dotR),
+        update => update,
+        exit => exit.remove()
+      ).attr("cx", d => d.x).attr("cy", d => d.y).attr("r", d => d.dotR);
     }
     function clearActiveCountryStyle(){
       gCountries.selectAll("path.country").classed("active", false);
@@ -1140,11 +1439,13 @@
             tip.style.left = (event.clientX + 12) + "px";
             tip.style.top = (event.clientY + 12) + "px";
             tip.classList.add("show");
+            highlightLegendByCountry(iso3);
           })
           .on("mouseleave", () => {
             tip.classList.remove("show");
             if (hoverTimer) clearTimeout(hoverTimer);
             lastHoverIso3 = null;
+            highlightLegendByCountry(null);
           })
           .on("mouseenter", (event, d) => {
             const iso3 = d.properties.iso3;
@@ -1167,6 +1468,7 @@
         exit => exit.remove()
       );
       renderScenarioCountryHighlight();
+      renderNoteMarkers();
       if (modalBackdrop.classList.contains("show") && modalMode === "country" && activeIso3) {
         setActiveCountryStyle(activeIso3);
       } else {
@@ -1327,6 +1629,7 @@
       }
       writeActiveSections();
       renderNotesBoard();
+      renderNoteMarkers();
       closePostEditor();
       showToast("Post saved ✅");
     }
@@ -1338,6 +1641,7 @@
       activeSections = activeSections.filter(s => s.id !== editorSectionId);
       writeActiveSections();
       renderNotesBoard();
+      renderNoteMarkers();
       closePostEditor();
       showToast("Post deleted");
     }
@@ -1386,6 +1690,7 @@
       }
       touchScenario();
       renderNotesBoard();
+      renderNoteMarkers();
       closePostEditor();
       showToast("Cleared");
     }
@@ -1454,6 +1759,8 @@
       saveState();
       renderScenarioSelect();
       renderScenarioCountryHighlight();
+      renderScenarioLegend();
+      renderNoteMarkers();
       if (modalBackdrop.classList.contains("show")) {
         closeModal();
       }
@@ -1473,6 +1780,7 @@
       grp.color = groupColorInput.value;
       touchScenario();
       renderScenarioCountryHighlight();
+      renderScenarioLegend();
       renderGroupColorPresets(grp.color);
       showToast("Group color updated");
     });
@@ -1488,6 +1796,7 @@
       sc.activeGroupId = group.id;
       touchScenario();
       renderScenarioSelect();
+      renderScenarioLegend();
       showToast("Group created");
     });
     renameGroupBtn.addEventListener("click", () => {
@@ -1499,6 +1808,7 @@
       grp.name = name;
       touchScenario();
       renderScenarioSelect();
+      renderScenarioLegend();
       showToast("Group renamed");
     });
     deleteGroupBtn.addEventListener("click", () => {
@@ -1515,6 +1825,7 @@
       touchScenario();
       renderScenarioSelect();
       renderScenarioCountryHighlight();
+      renderScenarioLegend();
       showToast("Group deleted");
     });
     newScenarioBtn.addEventListener("click", () => {
@@ -1526,6 +1837,7 @@
       saveState();
       renderScenarioSelect();
       renderScenarioCountryHighlight();
+      renderNoteMarkers();
       showToast("Scenario created");
     });
     renameScenarioBtn.addEventListener("click", () => {
@@ -1551,6 +1863,7 @@
       saveState();
       renderScenarioSelect();
       renderScenarioCountryHighlight();
+      renderNoteMarkers();
       if (modalBackdrop.classList.contains("show")) closeModal();
       showToast("Scenario deleted");
     });
@@ -1578,14 +1891,15 @@
     });
     importBtn.addEventListener("click", () => importFile.click());
     function askImportMode(){
-      const raw = prompt(
-        "Import mode: type 'merge' to add/merge notes, or 'overwrite' to replace existing notes.",
-        "merge"
+      const chooseMerge = confirm(
+        "Import mode:\nOK = Merge (add/merge notes)\nCancel = More options"
       );
-      if (raw === null) return null;
-      const mode = String(raw).trim().toLowerCase();
-      if (mode === "merge" || mode === "overwrite") return mode;
-      alert("Invalid mode. Please type exactly: merge or overwrite.");
+      if (chooseMerge) return "merge";
+
+      const chooseOverwrite = confirm(
+        "Import mode:\nOK = Overwrite (replace existing notes)\nCancel = Cancel import"
+      );
+      if (chooseOverwrite) return "overwrite";
       return null;
     }
     importFile.addEventListener("change", async () => {
@@ -1625,6 +1939,7 @@
         saveState();
         renderScenarioSelect();
         renderScenarioCountryHighlight();
+        renderNoteMarkers();
         if (modalBackdrop.classList.contains("show")) closeModal();
         showToast(importMode === "overwrite" ? "Import overwrite successful ✅" : "Import merge successful ✅");
       } catch (e) {
@@ -1699,6 +2014,7 @@
     }
     svg.on("click", () => {
       tip.classList.remove("show");
+      highlightLegendByCountry(null);
     });
 
     // Start
